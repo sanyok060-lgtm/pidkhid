@@ -63,6 +63,7 @@
     background: var(--card); border: 1px solid rgba(255,255,255,.12);
     border-radius: 22px; padding: 16px; margin: 0 0 12px;
   }
+  body.no-top-inset header.glass { padding-top: 8px; }
   body.real-blur .card {
     background: rgba(255,255,255,.08);
     -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
@@ -158,7 +159,7 @@
     <h2>Що це</h2>
     <p class="how">Це не сам застосунок, а перевірка: що з потрібного нам iPhone реально вміє. Пройди тести зверху вниз, а потім натисни «Скопіювати звіт» і встав його в чат із Claude.</p>
     <p class="how">Версію iOS введи з Параметри → Загальні → Про пристрій:</p>
-    <input class="field" id="ios-input" placeholder="Наприклад, 26.2" autocomplete="off">
+    <input class="field" id="ios-input" placeholder="Наприклад, 27.2" autocomplete="off" inputmode="decimal">
     <div class="actions">
       <button class="btn primary" id="btn-report">Скопіювати звіт</button>
     </div>
@@ -216,12 +217,17 @@
   <!-- 6 -->
   <section class="card" data-test="t6">
     <div class="row"><h3>6. Екран не гасне</h3><span class="pill" id="st-t6">не перевірено</span></div>
-    <p class="how">Щоб тест був чесним, тимчасово постав Автозамикання на 30 с (Параметри → Дисплей і яскравість → Автозамикання). Натисни кнопку і не торкайся телефона 1 хвилину: екран не має згаснути. Потім згорни застосунок і поверни: має з'явитися «повторно увімкнено 1 р.», і знову не торкайся 1 хв. Після тесту поверни Автозамикання як було.</p>
-    <div class="actions"><button class="btn" id="btn-t6">Тримати екран 2 хв</button></div>
+    <p class="how">Перед тестом постав Автозамикання 30 с (Параметри → Дисплей і яскравість → Автозамикання) і вимкни Режим енергозбереження (жовта батарейка): він може забороняти тримати екран. Перевір два способи по черзі: натисни кнопку й не торкайся телефона 1 хвилину. Після тесту поверни Автозамикання як було.</p>
+    <div class="actions">
+      <button class="btn" id="btn-t6">А. Wake Lock, 2 хв</button>
+      <button class="btn" id="btn-t6b">Б. Беззвучне відео, 2 хв</button>
+    </div>
     <p class="detail" id="wake-state"></p>
     <div class="actions">
-      <button class="btn small" data-verdict="t6" data-v="ok">Екран не згас</button>
-      <button class="btn small" data-verdict="t6" data-v="fail">Екран згас</button>
+      <button class="btn small" data-wake="a" data-v="не згас">А: екран не згас</button>
+      <button class="btn small" data-wake="a" data-v="згас">А: згас</button>
+      <button class="btn small" data-wake="b" data-v="не згас">Б: екран не згас</button>
+      <button class="btn small" data-wake="b" data-v="згас">Б: згас</button>
     </div>
     <p class="detail" id="dt-t6"></p>
   </section>
@@ -295,7 +301,7 @@
   <!-- 11 -->
   <section class="card" data-test="t11">
     <div class="row"><h3>11. Верх і низ екрана</h3><span class="pill" id="st-t11">не перевірено</span></div>
-    <p class="how">Подивись на шапку «Підхід» зверху і панель вкладок знизу: нічого не має ховатися під Dynamic Island чи смугою внизу.</p>
+    <p class="how">Подивись на шапку «Підхід» зверху і панель вкладок знизу: нічого не має ховатися під Dynamic Island чи смугою внизу, і не має бути зайвої порожньої смуги. У 0.2 додано автоматичне виправлення для iOS 27 — перевір ще раз. Якщо все одно не так, зроби скріншот і надішли в чат.</p>
     <div class="mini" id="metrics"></div>
     <div class="actions">
       <button class="btn small" data-verdict="t11" data-v="ok">Верх і низ правильні</button>
@@ -333,7 +339,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '0.1.0';
+  const APP_VERSION = '0.2.0';
   const TESTS = [
     ['t1', 'Дані зберігаються (IndexedDB)'],
     ['t2', 'Режим і захист сховища'],
@@ -402,6 +408,9 @@
   $('hdr-sub').textContent = 'тест iPhone · v' + APP_VERSION + (standalone ? '' : ' · Safari');
   if (!standalone) $('banner-safari').classList.remove('hidden');
   const iosInput = $('ios-input');
+  if (!/^(1[6-9]|[2-9]\d)(\.\d+){0,2}$/.test(state.extra.ios || '') && parseInt(safariVer, 10) >= 26) {
+    state.extra.ios = safariVer; save(); // з iOS 26 версія Safari збігається з версією iOS
+  }
   iosInput.value = state.extra.ios || '';
   iosInput.addEventListener('input', () => { state.extra.ios = iosInput.value.trim(); save(); });
 
@@ -573,35 +582,71 @@
     ev.target.value = '';
   });
 
-  // ---------- Тест 6: Wake Lock ----------
-  let wl = null, wantWake = false, wakeUntil = 0, reacquired = 0;
-  const wakeState = $('wake-state');
-  async function acquireWake() {
+  // ---------- Тест 6: екран не гасне (А — Wake Lock, Б — беззвучне відео) ----------
+  state.extra.wake = state.extra.wake || {};
+  const wakeLog = (state.extra.wakeLog || []).slice(-12);
+  function wlog(msg) {
+    const tm = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    wakeLog.push(tm + ' ' + msg);
+    while (wakeLog.length > 12) wakeLog.shift();
+    state.extra.wakeLog = wakeLog.slice(); save();
+    $('wake-state').textContent = wakeLog.join('\n');
+  }
+  function wakeText() {
+    const w = state.extra.wake;
+    return 'А (Wake Lock API): ' + (w.a || '—') + '\nБ (беззвучне відео): ' + (w.b || '—') +
+      '\nЖурнал:\n' + (state.extra.wakeLog || []).join('\n');
+  }
+  let wl = null, wantWake = false, wakeUntil = 0, vid = null, videoOn = false;
+  async function acquireWake(reason) {
     try {
       wl = await navigator.wakeLock.request('screen');
-      wakeState.textContent = 'Wake Lock активний' + (reacquired ? ' (повторно увімкнено ' + reacquired + ' р.)' : '') + '. Не торкайся екрана.';
-      wl.addEventListener('release', () => { if (wantWake) wakeState.textContent = 'Wake Lock знятий системою (згорнуто?). Повернись у застосунок.'; });
-      if (!state.results.t6 || state.results.t6.s !== 'ok' && state.results.t6.s !== 'fail') setResult('t6', 'info', 'Wake Lock отримано. Відміть результат кнопками нижче.');
+      wlog('А: Wake Lock отримано (' + reason + ')');
+      wl.addEventListener('release', () => wlog('А: Wake Lock знято'));
     } catch (e) {
-      wakeState.textContent = '';
-      setResult('t6', 'fail', 'Не вдалося увімкнути: ' + e.name + ': ' + e.message);
+      wlog('А: помилка ' + e.name + ': ' + e.message);
     }
   }
   $('btn-t6').addEventListener('click', () => {
-    if (!('wakeLock' in navigator)) { setResult('t6', 'fail', 'Screen Wake Lock API немає в цій версії iOS.'); return; }
-    wantWake = true; wakeUntil = Date.now() + 120000; reacquired = 0;
-    acquireWake();
+    if (!('wakeLock' in navigator)) {
+      wlog('А: Wake Lock API немає'); state.extra.wake.a = 'API немає'; save();
+      setResult('t6', 'fail', wakeText()); return;
+    }
+    wantWake = true; wakeUntil = Date.now() + 120000;
+    wlog('А: старт'); acquireWake('кнопка');
     setTimeout(() => {
       wantWake = false;
-      if (wl) wl.release().catch(() => {});
-      wakeState.textContent = 'Тест завершено, Wake Lock вимкнено.';
+      if (wl && !wl.released) wl.release().catch(() => {});
+      wlog('А: кінець тесту');
     }, 120000);
   });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && wantWake && Date.now() < wakeUntil && (!wl || wl.released)) {
-      reacquired++; acquireWake();
+  $('btn-t6b').addEventListener('click', () => {
+    if (!vid) {
+      vid = document.createElement('video');
+      vid.src = 'media/keepawake.mp4';
+      vid.muted = true; vid.loop = true;
+      vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
+      vid.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:30';
+      document.body.appendChild(vid);
     }
+    vid.play().then(() => { videoOn = true; wlog('Б: відео грає'); },
+      (e) => wlog('Б: відео не запустилось — ' + e.name + ': ' + e.message));
+    setTimeout(() => { videoOn = false; if (vid) vid.pause(); wlog('Б: кінець тесту'); }, 120000);
   });
+  document.addEventListener('visibilitychange', () => {
+    if (!wantWake && !videoOn) return;
+    const vis = document.visibilityState === 'visible';
+    wlog(vis ? 'повернувся в застосунок' : 'застосунок згорнуто');
+    if (vis && wantWake && Date.now() < wakeUntil && (!wl || wl.released)) acquireWake('повторно');
+    if (vis && videoOn && vid && vid.paused) vid.play().then(() => wlog('Б: відео відновлено'), (e) => wlog('Б: ' + e.name));
+  });
+  document.querySelectorAll('[data-wake]').forEach((b) => b.addEventListener('click', () => {
+    state.extra.wake[b.dataset.wake] = b.dataset.v; save();
+    const w = state.extra.wake;
+    const s = w.a === 'не згас' ? 'ok' : w.b === 'не згас' ? 'warn' : (w.a && w.b) ? 'fail' : 'info';
+    setResult('t6', s, wakeText());
+  }));
+  if (wakeLog.length) $('wake-state').textContent = wakeLog.join('\n');
 
   // ---------- Тест 7: звук ----------
   let ctx = null;
@@ -762,8 +807,19 @@
     const htmlFont = getComputedStyle(document.documentElement).fontSize;
     return 'safe-area верх/низ: ' + px(cs.paddingTop) + ' / ' + px(cs.paddingBottom) + ' px' +
       '\nвікно: ' + window.innerWidth + '×' + window.innerHeight + ', екран: ' + screen.width + '×' + screen.height + ' @' + window.devicePixelRatio + 'x' +
-      '\nбазовий шрифт (Dynamic Type): ' + htmlFont;
+      '\nбазовий шрифт (Dynamic Type): ' + htmlFont +
+      '\nверхній відступ: ' + (document.body.classList.contains('no-top-inset') ? 'виправлено (iOS сама відступила від статус-бару)' : 'системний');
   }
+  function fixTopInset() {
+    // iOS 26.1+/27: інколи сторінка вже починається під статус-баром, але safe-area-inset-top
+    // усе одно повертає ~59 px — відступ подвоюється. Тоді прибираємо свій.
+    const top = parseFloat(getComputedStyle($('probe')).paddingTop) || 0;
+    const gap = screen.height - window.innerHeight;
+    const doubled = standalone && top > 0 && Math.abs(gap - top) <= 2;
+    document.body.classList.toggle('no-top-inset', doubled);
+    setHdr();
+  }
+  fixTopInset();
   function renderMetrics() {
     const box = $('metrics'); box.textContent = '';
     metricsText().split('\n').forEach((line) => {
@@ -774,7 +830,7 @@
     });
   }
   renderMetrics();
-  window.addEventListener('resize', renderMetrics);
+  window.addEventListener('resize', () => { fixTopInset(); renderMetrics(); });
 
   // ---------- Тест 12: офлайн + service worker ----------
   function swLine(text) { $('sw-state').textContent = text; }
@@ -826,6 +882,10 @@
   // ---------- Тест 13: оновлення ----------
   function afterLaunchCount() {
     const prev = state.extra.lastVersion;
+    if (prev === '0.1.0') { // тести, які у 0.1 не пройшли, проходимо заново
+      ['t6', 't11'].forEach((id) => { delete state.results[id]; renderResult(id); });
+      state.extra.wake = {}; state.extra.wakeLog = []; renderScore();
+    }
     if (prev && prev !== APP_VERSION) {
       const kept = !!(launches && state.extra.lastFirst && launches.first === state.extra.lastFirst);
       setResult('t13', kept ? 'ok' : 'fail', 'Оновлено з ' + prev + ' до ' + APP_VERSION +

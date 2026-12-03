@@ -1,7 +1,7 @@
 /* Підхід — service worker.
    Кожен деплой: підняти VERSION. Тоді iOS побачить новий sw.js,
    завантажить нову копію файлів і покаже банер оновлення. */
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const CACHE = 'pidkhid-v' + VERSION;
 const ASSETS = [
   './',
@@ -10,7 +10,8 @@ const ASSETS = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './bg/test-bg.jpg'
+  './bg/test-bg.jpg',
+  './media/keepawake.mp4'
 ];
 
 self.addEventListener('install', (event) => {
