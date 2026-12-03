@@ -158,7 +158,7 @@
   .dots i.on { background: var(--accent); }
 
   /* ---------- екран тренування ---------- */
-  .ex { padding: 14px 16px; scroll-margin-top: calc(var(--hdr-h, 74px) + 38px); }
+  .ex { padding: 14px 16px; scroll-margin-top: calc(var(--hdr-h, 74px) + 12px); }
   .ex.recent { border-color: rgba(110,231,183,.45); }
   .ex-head { display: flex; align-items: center; gap: 10px; }
   .ex-head .mark { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
@@ -176,6 +176,7 @@
   .hint { margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: rgba(200,245,60,.12);
     border: 1px solid rgba(200,245,60,.35); font-size: .93rem; line-height: 1.35; }
   .hint b { color: var(--accent); }
+  .hint.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .hint.down { background: rgba(252,211,77,.12); border-color: rgba(252,211,77,.45); }
   .hint.down b { color: var(--warn); }
   .ladder { margin-top: 10px; }
@@ -235,8 +236,9 @@
   .steppers.three .stp { grid-template-columns: 34px 1fr 34px; }
   .steppers.three .stp input { font-size: 1.3rem; }
   .rir-row { display: flex; align-items: stretch; gap: 8px; margin-top: 0; }
-  .rir-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; margin-top: 6px; padding: 0 4px;
-    border: none; background: none; color: var(--muted); font-size: .78rem; font-weight: 600; text-align: left; }
+  .rir-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; margin-top: 6px; padding: 0 0 0 4px;
+    color: var(--muted); font-size: .78rem; font-weight: 600; }
+  .rir-lab button { flex: none; width: 48px; height: 34px; border: none; background: none; color: inherit; padding: 0; display: inline-flex; align-items: center; justify-content: flex-end; }
   .rir-lab i { flex: none; font-style: normal; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted);
     display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; }
   .rir { flex: 1; min-height: 56px; border-radius: 15px; border: 1px solid var(--line); background: var(--field);
@@ -316,7 +318,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '0.3.1';
+  const APP_VERSION = '0.3.2';
   const DB_NAME = 'pidkhid';
   const SCHEMA_VERSION = 1; // версія схеми даних = версія IndexedDB
   const LS_SETTINGS = 'pidkhid-settings', LS_TIMER = 'pidkhid-timer', LS_BACKUP = 'pidkhid-last-backup', LS_ERR = 'pidkhid-errors', LS_JOURNAL = 'pidkhid-journal';
@@ -465,7 +467,7 @@
       implements: row[6], unilateral: false, measure: row[7] || 'reps', aliases: [], archived: false, mergedInto: null };
   }
   // короткі підписи для перемикача альтернатив
-  const SHORT = Object.assign(Object.create(null), { bench_bb: 'Штанга', bench_smith: 'Сміт', incline_bb: 'Похила лава', db_fly: 'Гантелі', cable_crossover: 'Кросовер', pullup_weighted: 'Підтягування',
+  const SHORT = Object.assign(Object.create(null), { bench_bb: 'Штанга', bench_smith: 'Сміт', incline_bb: 'Похила', db_fly: 'Гантелі', cable_crossover: 'Кросовер', pullup_weighted: 'Підтягування',
     lat_pulldown: 'Верхній блок', pullover_db: 'Гантель', pullover_cable: 'Блок', bench_dip: 'Від лави', dips: 'Бруси', leg_curl_lying: 'Лежачи', leg_curl_seated: 'Сидячи',
     crunch: 'Скручування', leg_raise_hang: 'Підйом ніг', cable_crunch: 'На блоці' });
   // орієнтовні стартові ваги для вправ, яких немає в слоті як основної (альтернативи)
@@ -566,18 +568,26 @@
   // iOS може обірвати з'єднання з базою, поки застосунок у фоні (WebKit 277615). Сторінка при цьому живе далі,
   // тому кожну невдалу операцію повторюємо один раз на заново відкритій базі.
   let reopening = null;
+  // зависла операція має ставати відмовою з попередженням, а не тихим «нічого не сталося»
+  function timed(p, ms, what) {
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => rej(new Error(what + ': база не відповідає')), ms);
+      p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
+    });
+  }
   function reopenDb() {
     if (!reopening) {
       try { if (db) db.close(); } catch (e) { /* ignore */ }
       db = null;
-      reopening = openDb().then((d) => { db = d; reopening = null; return d; }, (e) => { reopening = null; throw e; });
+      reopening = timed(openDb(), 6000, 'Відкриття').then((d) => { db = d; reopening = null; return d; }, (e) => { reopening = null; throw e; });
     }
     return reopening;
   }
-  function withDb(run) {
-    return (db ? run() : reopenDb().then(run)).catch((e) => { logError('db', e); return reopenDb().then(run); });
+  function withDb(run, ms) {
+    const go = () => timed(run(), ms || 5000, 'Запис');
+    return (db ? go() : reopenDb().then(go)).catch((e) => { logError('db', e); return reopenDb().then(go); });
   }
-  const tx = (stores, mode, fn) => withDb(() => txOnce(stores, mode, fn));
+  const tx = (stores, mode, fn, ms) => withDb(() => txOnce(stores, mode, fn), ms);
   function getAll(store) {
     return withDb(() => new Promise((res, rej) => {
       const rq = db.transaction(store, 'readonly').objectStore(store).getAll();
@@ -603,18 +613,30 @@
     const full = e && e.name === 'QuotaExceededError';
     toast(full ? 'Не вдалося зберегти: на телефоні бракує місця.' : 'Запис у базу не спрацював (' + ((e && (e.name || e.message)) || 'помилка') + '). Закрий застосунок повністю й відкрий знову.', { err: true, ms: 9000 });
   }
-  // Тренування — найцінніше: якщо база не відповіла, тримаємо його копію в localStorage і зливаємо в базу за першої нагоди.
+  // Тренування — найцінніше. Перед кожним записом у базу кладемо його копію в localStorage (журнал) і прибираємо
+  // лише після підтвердженого запису: якщо база зависла чи обірвалась, підходи не губляться.
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const journal = {
+    all() { const j = lsGet(LS_JOURNAL, null); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; },
+    has(id) { return own(this.all(), id); },
+    set(s) { const j = this.all(); j[s.id] = s; lsSet(LS_JOURNAL, j); },
+    drop(id) { const j = this.all(); if (!own(j, id)) return; delete j[id]; if (Object.keys(j).length) lsSet(LS_JOURNAL, j); else lsDel(LS_JOURNAL); },
+    clear() { lsDel(LS_JOURNAL); }
+  };
+  const pendingSaves = {};
   function persistSession(s) {
+    journal.set(s);
+    pendingSaves[s.id] = (pendingSaves[s.id] || 0) + 1;
     return put('sessions', s).then(() => {
-      const j = lsGet(LS_JOURNAL, null);
-      if (j && j.id === s.id) lsDel(LS_JOURNAL);
+      if (--pendingSaves[s.id] <= 0) { delete pendingSaves[s.id]; journal.drop(s.id); } // прибираємо, лише коли підтверджено останній запис
       return true;
-    }, (e) => { lsSet(LS_JOURNAL, s); saveFailed(e); return false; });
+    }, (e) => { pendingSaves[s.id] = Math.max(0, (pendingSaves[s.id] || 1) - 1); saveFailed(e); return false; });
   }
   async function flushJournal() { // під час запуску: повертаємо в базу те, що не встигло записатись
-    const j = lsGet(LS_JOURNAL, null);
-    if (!j) return;
-    try { await put('sessions', sanSession(j, 0)); lsDel(LS_JOURNAL); } catch (e) { logError('journal', e); }
+    const j = journal.all();
+    for (const id of Object.keys(j)) {
+      try { await put('sessions', sanSession(j[id], 0)); journal.drop(id); } catch (e) { logError('journal', e); }
+    }
   }
 
   // ---------- стан ----------
@@ -626,6 +648,7 @@
     activeIdx: 0,          // індекс відкритої вправи; -1 — усе виконано
     drafts: {},            // чернетки полів вводу по індексу вправи
     justDone: null,        // щойно виконана вправа: її картка ще розгорнута
+    hintOpen: null,        // індекс вправи з розгорнутою підказкою
     notice: null,          // повідомлення в нижній панелі зі «Скасувати»
     pre: { sleep: null, energy: null, pain: '', dayId: null },
     pendingWorker: null,   // service worker, що чекає на оновлення
@@ -747,6 +770,13 @@
     if (r[0] === 0 && setNo < e.target.sets) return [Math.min(1, r[1]), r[1]];            // до нуля — лише останній підхід
     return r;
   }
+  function modeKg(sets) { // робоча вага — та, з якою зроблено найбільше підходів (за рівності — пізніша)
+    const byKg = new Map();
+    sets.forEach((x) => byKg.set(x.kg, (byKg.get(x.kg) || 0) + 1));
+    let W = sets[0].kg, most = 0;
+    sets.forEach((x) => { if (byKg.get(x.kg) >= most) { most = byKg.get(x.kg); W = x.kg; } });
+    return W;
+  }
   function computeHint(session, e) {
     const ex = exById(e.exerciseId), t = e.target, lo = t.reps[0], hi = t.reps[1], n = t.sets, step = ex.increment || 2.5;
     const sec = ex.measure === 'sec', bwEx = ex.loadType === 'bodyweight_plus';
@@ -779,16 +809,12 @@
       const kg = startKgFor(session, e);
       const text = prog === 'none' ? 'Легко, із запасом 3–4 повтори. Тут вагу не нарощуємо.'
         : bwEx ? 'Історії ще немає. Почни з власної ваги.' + fresh
-        : 'Історії ще немає. ' + fmtNum(kg) + ' кг' + hand + ' — орієнтир: постав свою вагу.' + fresh;
+        : 'Історії ще немає. ' + fmtNum(kg) + ' кг' + hand + ' — орієнтир: постав свою вагу.' + fresh + ' Якщо запас після підходу більший за 3 — додай вагу вже в наступному.';
       return { kind: 'start', title: 'Перше тренування', text, plan: fill(kg, lo), last: null };
     }
     const last = hist[0], all = countedSets(last.e), ws = all.slice(0, n); // оцінюємо перші n підходів
     const lastInfo = { ts: last.s.startedAt, text: fmtSets(all, ex) };
-    // робоча вага — та, з якою зроблено найбільше підходів (за рівності — пізніша)
-    const byKg = new Map();
-    ws.forEach((x) => byKg.set(x.kg, (byKg.get(x.kg) || 0) + 1));
-    let W = ws[0].kg, most = 0;
-    ws.forEach((x) => { if (byKg.get(x.kg) >= most) { most = byKg.get(x.kg); W = x.kg; } });
+    const W = modeKg(ws);
     const cap = (v, max) => clamp(v, 1, Math.max(max, 1));
     if (prog === 'none') {
       return { kind: 'repeat', title: 'Як минулого разу', text: 'Легко, із запасом 3–4 повтори. Тут вагу не нарощуємо.',
@@ -821,20 +847,37 @@
         text: 'Усі підходи по ' + need + ' повторів' + (big ? ' (це навмисно вище діапазону)' : '') + '. Якщо амплітуда була повна — додавай: ' + what + '. Нова ціль — від ' + lo + ' повторів.' + fresh,
         plan: fill(kg, lo), last: lastInfo };
     }
+    // було легко: у всіх підходах записано запас 4+ — не чекаємо верхньої межі, інакше обережний старт розтягнеться на місяці
+    if (!sec && !tiredToday && ws.length >= n && ws.every((x) => x.rir != null && x.rir >= 4)) {
+      if (!big && !NO_ADD[ex.id]) {
+        const kg = round2(W + step);
+        return { kind: 'up', title: '+ крок ваги: ' + (bwEx && W === 0 ? '+' + fmtNum(step) + ' кг' : fmtNum(kg) + ' кг'),
+          text: 'Минулого разу було легко (запас 4+ у всіх підходах). Додай крок: ' + (bwEx && W === 0 ? 'обтяження ' + fmtNum(step) + ' кг' : fmtNum(W) + ' → ' + fmtNum(kg) + ' кг' + hand) + ', ціль — від ' + lo + ' повторів.' + fresh,
+          plan: fill(kg, lo), last: lastInfo };
+      }
+      return { kind: 'stay', title: (bwEx && W === 0 ? 'Більше повторів' : wLabel(W) + ', більше повторів'),
+        text: 'Минулого разу було легко (запас 4+ у всіх підходах). Додай по 2 повтори в кожному підході.' + fresh,
+        plan: cur.map((v) => mk(W, cap(v + 2, need))), last: lastInfo };
+    }
     // правило 4: два тренування поспіль перший робочий підхід нижче нижньої межі, а сон і енергія не «погано»
     let note = '';
     const prev = hist[1];
     const first = (x) => countedSets(x.e)[0];
+    const total = (x) => countedSets(x.e).slice(0, n).reduce((a, y) => a + (amount(y) || 0), 0);
     if (!sec && prev && amount(first(last)) < lo && amount(first(prev)) < lo && first(prev).kg >= W) {
+      // після справжнього великого кроку повтори нижче діапазону — норма; але якщо кроку не було або 4 тренування без руху — знижуємо
+      const stepped = big && hist.slice(1, 4).some((x) => modeKg(countedSets(x.e).slice(0, n)) < W);
+      const four = hist.slice(0, 4);
+      const stuck = four.length === 4 && four.every((x) => modeKg(countedSets(x.e).slice(0, n)) === W && amount(first(x)) < lo) && total(four[0]) <= total(four[3]);
       if (isTired(last.s) || isTired(prev.s)) note = ' Вагу не знижую: сон або енергія були «погано».';
-      else if (big) note = ' Після великого кроку повтори нижче діапазону — це очікувано: тримай вагу й добирай повтори.';
+      else if (stepped && !stuck) note = ' Після великого кроку повтори нижче діапазону — це очікувано: тримай вагу й добирай повтори.';
       else if (bwEx && W === 0) return { kind: 'down', title: 'Спробуй легший варіант', text: 'Два тренування поспіль перший підхід нижче ' + lo + ' повторів. Візьми полегшений варіант вправи (заміна — перемикачем вище) і набирай повтори там.', plan: same, last: lastInfo };
       else if (W > 0) {
-        let kg = bwEx ? W - step : Math.round((W * 0.925) / step) * step;
+        let kg = bwEx || big ? W - step : Math.round((W * 0.925) / step) * step;
         if (kg >= W) kg = W - step;
         kg = Math.max(0, round2(kg));
         const pct = Math.round((1 - (kg + bw) / (W + bw)) * 100);
-        return { kind: 'down', title: 'Знизь вагу до ' + wLabel(kg), text: 'Два тренування поспіль перший підхід нижче ' + lo + ' повторів. Спробуй ' + wLabel(kg) + (pct > 0 && !bwEx ? ' (−' + pct + '%)' : '') + ' і знову набирай повтори.',
+        return { kind: 'down', title: 'Знизь вагу до ' + wLabel(kg), text: (stuck ? 'Чотири тренування' : 'Два тренування') + ' поспіль перший підхід нижче ' + lo + ' повторів. Спробуй ' + wLabel(kg) + (pct > 0 && !bwEx ? ' (' + (big ? 'на один крок, ' : '') + '−' + pct + '%)' : '') + ' і знову набирай повтори.',
           plan: fill(kg, Math.round((lo + hi) / 2)), last: lastInfo };
       }
     }
@@ -848,7 +891,7 @@
     const minRir = t.rir[0], wk = ws[weak];
     if (tiredToday) return { kind: 'hold', title: 'Сьогодні без рекордів', text: 'Сон або енергія сьогодні «погано»: повтори минулі цифри, запас на 1 більший.', plan: same, last: lastInfo };
     if (wk.rir != null && wk.rir < minRir) { // запас минулого разу був менший за ціль — спершу повертаємо запас, а не додаємо повтор
-      return { kind: 'hold', title: 'Ті самі цифри, більший запас', text: 'Минулого разу в ' + (weak + 1) + '-му підході запас був ' + wk.rir + ' при цілі від ' + minRir + '. Повтори ті самі цифри, але із запасом ' + minRir + '.' + note + fresh, plan: same, last: lastInfo };
+      return { kind: 'hold', title: 'Та сама вага, більший запас', text: 'Минулого разу в ' + (weak + 1) + '-му підході запас був ' + wk.rir + ' при цілі від ' + minRir + '. Вага та сама: зупиняйся за ' + minRir + ' ' + plural(minRir, ['повтор', 'повтори', 'повторів']) + ' до відмови, навіть якщо повторів вийде менше.' + note + fresh, plan: same, last: lastInfo };
     }
     const plan = cur.map((v, i) => mk(W, cap(i === weak ? v + (sec ? 5 : 1) : v, need)));
     let text;
@@ -981,7 +1024,7 @@
   let sheetOnClose = null;
   function closeSheet() {
     const root = $('sheet-root');
-    if (root.firstChild) guardTaps();
+    if (root.firstChild) guardTaps(250);
     if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
     root.textContent = '';
     $('toast-root').classList.remove('top');
@@ -1088,6 +1131,7 @@
       const t = this.t;
       if (!t) return;
       const running = this.left() > 0;
+      guardTaps(400); // на місці таймера з'явиться кнопка запуску — другий тап не має її зачепити
       this.stop();
       if (running) dockNotice('Відпочинок пропущено', () => this.restore(t));
     },
@@ -1128,7 +1172,7 @@
   // тому запит повторюється з кожним дотиком, доки не спрацює. Запасне відео екран у WebKit, найімовірніше,
   // не тримає (потрібні звукова доріжка і звук), тож успіхом вважаємо тільки справжній Wake Lock.
   const Awake = {
-    want: false, wl: null, vid: null, mode: 'off', busy: false, lastTouch: Date.now(),
+    want: false, wl: null, vid: null, mode: 'off', busy: false, again: false, lastTouch: Date.now(),
     on() { this.want = true; this.lastTouch = Date.now(); this.acquire(); },
     off() {
       this.want = false; this.mode = 'off';
@@ -1149,8 +1193,9 @@
       return Promise.race([p, new Promise((res, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]);
     },
     async acquire() {
-      if (!this.want || this.busy || document.visibilityState !== 'visible') return;
+      if (!this.want || document.visibilityState !== 'visible') return;
       if (this.mode === 'wakelock' && this.wl && !this.wl.released) return;
+      if (this.busy) { this.again = true; return; } // дотик прийшов, поки йшов попередній запит, — повторимо одразу після нього
       this.busy = true;
       try {
         const hasApi = 'wakeLock' in navigator;
@@ -1174,6 +1219,7 @@
       } finally {
         this.busy = false;
         renderAwakeNote();
+        if (this.again) { this.again = false; if (this.want && this.mode !== 'wakelock') this.acquire(); }
       }
     }
   };
@@ -1183,7 +1229,7 @@
       Awake.acquire();
       Timer.resume();
       checkStale();
-      if (S.active && lsGet(LS_JOURNAL, null)) persistSession(S.active); // база могла ожити — доносимо незаписане
+      if (S.active && journal.has(S.active.id)) persistSession(S.active); // база могла ожити — доносимо незаписане
       if (swReg && !S.active) swReg.update().catch(() => {});           // посеред тренування оновлення навіть не шукаємо
       if (S.inWorkout) renderElapsed();
     } else {
@@ -1322,6 +1368,18 @@
       h('p', { class: 'small muted' }, 'Онови, щоб отримати зміни. Дані збережуться.'),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: applyUpdate }, 'Оновити зараз'))));
 
+    const trash = trashList();
+    if (trash.length) { // першою, щоб випадкове видалення було видно одразу
+      const card = h('section', { class: 'card alert', id: 'trash-card' }, h('h2', null, trash.length > 1 ? 'Видалені тренування' : 'Тренування видалено'),
+        h('p', { class: 'small muted' }, 'Лежать тут тиждень, потім зникають назавжди.'));
+      trash.forEach((x) => {
+        const tst = sessionStats(x.s);
+        card.appendChild(h('div', { class: 'li' }, h('span', { class: 'tx' }, h('b', null, 'День ' + x.s.dayId + ' · ' + fmtDay(x.s.startedAt)),
+          h('small', null, tst.sets + ' ' + plural(tst.sets, ['підхід', 'підходи', 'підходів']) + (x.s.finishedAt ? '' : ' · не завершене'))),
+          h('button', { class: 'btn small untrash', onclick: () => restoreTrash(x.s.id) }, 'Повернути')));
+      });
+      sc.appendChild(card);
+    }
     const p = activeProgram();
     if (S.active) {
       const s = S.active, st = sessionStats(s);
@@ -1361,13 +1419,6 @@
           h('p', { class: 'small muted' }, (last ? 'Остання копія: ' + fmtDay(last) + '.' : 'Копії ще не було.') + ' Дані живуть лише на цьому телефоні.'),
           h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: shareBackup }, 'Зберегти копію у «Файли»'))));
       }
-    }
-    if (S.meta.trash) {
-      const tr = S.meta.trash, tst = sessionStats(tr);
-      sc.appendChild(h('section', { class: 'card alert' },
-        h('h2', null, 'Тренування видалено'),
-        h('p', { class: 'small muted' }, 'День ' + tr.dayId + ' · ' + fmtDay(tr.startedAt) + ' · ' + tst.sets + ' ' + plural(tst.sets, ['підхід', 'підходи', 'підходів']) + '. Лежить тут до старту наступного тренування.'),
-        h('div', { class: 'actions' }, h('button', { class: 'btn', id: 'btn-untrash', onclick: restoreTrash }, 'Повернути'))));
     }
     const recent = finished().slice(0, 3);
     if (recent.length) {
@@ -1417,15 +1468,16 @@
     };
     S.sessions.unshift(s); S.active = s; S.drafts = {}; S.activeIdx = 0; S.justDone = null; S.notice = null;
     S.pre = { sleep: null, energy: null, pain: '', dayId: null };
-    const hadTrash = !!S.meta.trash; delete S.meta.trash; // кошик живе до старту наступного тренування
-    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').put(s); if (hadTrash) t.objectStore('meta').delete('trash'); }).catch(saveFailed);
+    persistSession(s);
     Sound.ensure(); Sound.idle(400); // розблоковуємо звук першим тапом
     enterWorkout();
   }
   const saveActive = () => persistSession(S.active);
-  function scrollToEntry(i) {
-    const el = $('ex-' + i);
-    if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  function scrollToEntry(i, keepAbove) { // keepAbove — скільки pt лишити видимими над карткою (останній підхід попередньої вправи)
+    const el = $('ex-' + i), sc = $('scroller');
+    if (!el) return;
+    const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    sc.scrollTo({ top: Math.max(0, top - $('hdr').offsetHeight - 12 - (keepAbove || 0)), behavior: 'smooth' });
   }
   function revealLastSet() { // щойно записаний підхід має бути видно над нижньою панеллю
     const rows = document.querySelectorAll('.ex.active .setrow');
@@ -1452,7 +1504,7 @@
   function selectEntry(i) {
     const prev = S.activeIdx;
     if (i === prev) return;
-    S.activeIdx = i; S.justDone = null;
+    S.activeIdx = i; S.justDone = null; S.hintOpen = null;
     render(); scrollToEntry(i);
     // зміна активної вправи міняє, куди пише нижня панель, — кажемо про це вголос і даємо повернутись
     dockNotice('Активна: ' + exById(S.active.entries[i].exerciseId).name, prev >= 0 && S.active.entries[prev] ? () => { S.activeIdx = prev; render(); scrollToEntry(prev); } : null);
@@ -1473,7 +1525,11 @@
     const rest = opts.timer && strengthLeft ? restAfter(e, idx) : 0; // після останнього силового підходу таймер не потрібен
     const before = Timer.t ? Object.assign({}, Timer.t) : null;
     if (rest > 0) Timer.start(rest, ex.name);
+    else if (opts.timer && !strengthLeft && Timer.t) Timer.stop(); // силові закінчились — старий відпочинок більше не потрібен
+    const sc = $('scroller'), card0 = $('ex-' + idx), top0 = card0 ? card0.getBoundingClientRect().top : null;
     render();
+    const card1 = $('ex-' + idx);
+    if (top0 != null && card1) sc.scrollTop += card1.getBoundingClientRect().top - top0; // картка лишається там, де була під пальцем
     dockNotice('Записано: ' + fmtSet(set, ex).replace('×', ' × ') + (set.rir != null ? ' · RIR ' + (set.rir >= 4 ? '4+' : set.rir) : '')
       + (set.kind === 'warmup' && e.role !== 'warmup' ? ' · розминковий' : moved ? ' · ' + cnt + '/' + e.target.sets + ' ✓' : ''), () => {
       const k = e.sets.indexOf(set);
@@ -1482,7 +1538,7 @@
       if (rest > 0) { if (before) Timer.restore(before); else Timer.stop(); }
       saveActive(); render(); scrollToEntry(idx);
     });
-    if (moved && S.activeIdx >= 0) scrollToEntry(S.activeIdx); else revealLastSet();
+    if (moved && S.activeIdx >= 0) scrollToEntry(S.activeIdx, 64); else revealLastSet(); // над новою вправою видно останній підхід попередньої
   }
   let dockRead = null; // читає значення з полів нижньої панелі
   let lastLogAt = 0;
@@ -1593,17 +1649,14 @@
       return card;
     }
     const hint = computeHint(s, e), t = e.target;
-    const rirText = e.role !== 'warmup' && t.rir[0] === 0 && t.rir[1] >= 1 ? (t.rir[1] > 1 ? '1–' + t.rir[1] : '1') + ' (останній підхід — до 0)' : fmtRir(t.rir);
+    const isNew = e.role !== 'warmup' && slotProgression(s, e) !== 'none' && exHistory(e.exerciseId, s.id).length < 2;
+    const rirText = isNew ? '3 (нова вправа)' : e.role !== 'warmup' && t.rir[0] === 0 && t.rir[1] >= 1 ? (t.rir[1] > 1 ? '1–' + t.rir[1] : '1') + ' (останній підхід — до 0)' : fmtRir(t.rir);
     body.appendChild(h('p', { class: 'ex-target' }, 'Ціль: ' + fmtTarget(e) + ' · RIR ' + rirText));
-    if (t.rir[0] >= 2 && ex.equipment === 'barbell' && e.role === 'main') body.appendChild(h('p', { class: 'ex-last' }, 'Без страхувальника: став упори, запас ≥ ' + t.rir[0] + '.'));
-    if (hint.last) body.appendChild(h('p', { class: 'ex-last' }, 'Минулого разу (' + fmtDay(hint.last.ts) + '): ' + hint.last.text));
-    // до першого підходу підказка повна, далі — лише заголовок, щоб було видно записані підходи
-    body.appendChild(h('p', { class: 'hint' + (hint.kind === 'down' ? ' down' : '') }, h('b', null, hint.title + (cnt ? '' : '. ')), cnt ? null : hint.text));
-    if (withLadder && !cnt) {
+    if (withLadder && !cnt) { // розминка — одразу під ціллю, щоб її було видно над нижньою панеллю
       const rows = warmupLadder(e);
       if (rows.length) {
         body.appendChild(h('div', { class: 'ladder' },
-          h('p', { class: 'small muted', style: 'margin:0 0 6px' }, 'Розминкові підходи (натисни, щоб записати; в обсяг не йдуть):'),
+          h('p', { class: 'small muted', style: 'margin:0 0 6px' }, 'Розминкові підходи — натисни, щоб записати:'),
           h('div', { class: 'chips' }, rows.map((r) => {
             const was = e.sets.some((x) => x.kind === 'warmup' && x.kg === r.kg && x.reps === r.reps);
             return h('button', { class: 'chip num' + (was ? ' was' : ''), disabled: was,
@@ -1613,6 +1666,12 @@
         body.appendChild(h('p', { class: 'ex-last' }, 'Розминка перед першим підходом: 2 легкі підходи по 2–3 повтори або той самий рух із легкою вагою × 8.'));
       }
     }
+    if (hint.last) body.appendChild(h('p', { class: 'ex-last' }, 'Минулого разу (' + fmtDay(hint.last.ts) + '): ' + hint.last.text));
+    // до першого підходу підказка в три рядки (натисни — розгорнеться), далі — лише заголовок
+    const open = S.hintOpen === i;
+    body.appendChild(h('p', { class: 'hint' + (hint.kind === 'down' ? ' down' : '') + (!cnt && !open ? ' clamp' : ''), role: cnt ? null : 'button',
+      onclick: cnt ? null : () => { S.hintOpen = open ? null : i; render(); } }, h('b', null, hint.title + (cnt ? '' : '. ')), cnt ? null : hint.text));
+    if (t.rir[0] >= 2 && ex.equipment === 'barbell' && e.role === 'main' && !cnt) body.appendChild(h('p', { class: 'ex-last' }, 'Без страхувальника: став упори, запас ≥ ' + t.rir[0] + '.'));
     if (e.sets.length) body.appendChild(setRows(s, e, i, ex, render));
     if (e.sets.length && !finished().length) body.appendChild(h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Натисни підхід, щоб змінити; проведи ліворуч, щоб видалити.'));
     if (e.role !== 'warmup') body.appendChild(h('div', { class: 'actions' }, h('button', { class: 'btn small', onclick: () => openWarmupSheet(i) }, ico('plus', 16), 'Розминковий підхід')));
@@ -1667,12 +1726,15 @@
   function stepper(o) { // {value, step, min, max, unit, dec}
     let val = o.value;
     const inp = h('input', { type: 'text', inputmode: o.dec ? 'decimal' : 'numeric', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': o.unit, value: fmtNum(val) });
-    const set = (v) => { val = clamp(round2(v), o.min, o.max); inp.value = fmtNum(val); if (o.onchange) o.onchange(val); };
+    const fit = () => { inp.style.fontSize = inp.value.length >= 5 ? '1.55rem' : inp.value.length === 4 ? '1.9rem' : ''; }; // «102,5» має влізти цілком
+    const set = (v) => { val = clamp(round2(v), o.min, o.max); inp.value = fmtNum(val); fit(); if (o.onchange) o.onchange(val); };
     const read = () => { const n = parseNum(inp.value); if (isNaN(n)) inp.value = fmtNum(val); else set(o.dec ? n : Math.round(n)); return val; };
     // при фокусі поле очищається (старе число лишається сірим), щоб нові цифри не дописувались до старих
     inp.addEventListener('focus', () => { inp.placeholder = fmtNum(val); inp.value = ''; });
     inp.addEventListener('blur', read);
     inp.addEventListener('change', read);
+    inp.addEventListener('input', fit);
+    fit();
     inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') inp.blur(); });
     const el = h('div', { class: 'stp' },
       h('button', { 'aria-label': 'Менше: ' + o.unit, onclick: () => { read(); set((Math.ceil(val / o.step - 1e-9) - 1) * o.step); } }, ico('minus')),
@@ -1709,7 +1771,7 @@
       app(dock,
         h('p', { class: 'dock-title' }, h('span', { class: 'badge num' }, (cnt + 1) + '/' + e.target.sets), h('span', { class: 'nm' }, ex.name)),
         h('div', { class: 'steppers' }, kgS, amS),
-        h('button', { class: 'rir-lab', onclick: openRirHelp }, 'RIR — скільки повторів лишилось у запасі', h('i', null, '?')),
+        h('div', { class: 'rir-lab' }, h('span', null, 'RIR — скільки повторів лишилось у запасі'), h('button', { 'aria-label': 'Що таке RIR', onclick: openRirHelp }, h('i', null, '?'))),
         h('div', { class: 'rir-row' },
           [0, 1, 2, 3, 4].map((r) => h('button', { class: 'rir' + (r >= rec[0] && r <= Math.min(rec[1], 4) ? ' rec' : ''), 'aria-label': 'Записати підхід, RIR ' + (r === 4 ? '4 або більше' : r),
             onclick: () => logSet(r) }, r === 4 ? '4+' : String(r))),
@@ -1770,7 +1832,7 @@
     const pending = s.entries.filter((e) => !entryDone(e)).length;
     openSheet('Завершити тренування', (b) => {
       // видалення — нагорі й дрібно: під великим пальцем унизу лишаються тільки безпечні кнопки
-      b.appendChild(h('div', { style: 'text-align:right;margin-top:-6px' }, h('button', { class: 'linkbtn', onclick: discardSession }, 'Видалити тренування')));
+      b.appendChild(h('div', { style: 'text-align:left;margin-top:-4px' }, h('button', { class: 'linkbtn', onclick: discardSession }, 'Видалити тренування')));
       b.appendChild(h('div', { class: 'kv' },
         h('span', { class: 'muted' }, 'Тривалість'), h('b', null, fmtDur(st.durSec)),
         h('span', { class: 'muted' }, 'Робочих підходів'), h('b', null, String(st.sets)),
@@ -1815,19 +1877,28 @@
     });
   }
   // М'яке видалення: тренування лежить у кошику до старту наступного, повернути можна з головного екрана.
-  function trashSession(s) {
-    const j = lsGet(LS_JOURNAL, null); if (j && j.id === s.id) lsDel(LS_JOURNAL);
-    S.sessions = S.sessions.filter((x) => x !== s);
-    S.meta.trash = s;
-    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').delete(s.id); t.objectStore('meta').put(s, 'trash'); }).catch(saveFailed);
+  const TRASH_DAYS = 7, TRASH_MAX = 5;
+  function trashList() { // [{ at, s }], новіші першими; старші за тиждень зникають самі
+    const raw = S.meta.trash, now = Date.now();
+    const list = Array.isArray(raw) ? raw : raw && raw.id ? [{ at: now, s: raw }] : [];
+    return list.filter((x) => x && x.s && x.s.id && now - x.at < TRASH_DAYS * DAY).slice(0, TRASH_MAX);
   }
-  function restoreTrash() {
-    const s = S.meta.trash;
-    if (!s) return;
+  function trashSession(s) {
+    S.sessions = S.sessions.filter((x) => x !== s);
+    const list = [{ at: Date.now(), s }].concat(trashList().filter((x) => x.s.id !== s.id)).slice(0, TRASH_MAX);
+    S.meta.trash = list;
+    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').delete(s.id); t.objectStore('meta').put(list, 'trash'); })
+      .then(() => journal.drop(s.id), saveFailed);
+  }
+  function restoreTrash(id) {
+    const item = trashList().find((x) => x.s.id === id);
+    if (!item) return;
+    const s = item.s;
     if (!s.finishedAt && S.active) { toast('Спершу заверши поточне тренування.'); return; }
-    delete S.meta.trash;
+    const list = trashList().filter((x) => x.s.id !== id);
+    S.meta.trash = list;
     S.sessions.push(s); S.sessions.sort((a, b) => b.startedAt - a.startedAt);
-    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').put(s); t.objectStore('meta').delete('trash'); }).catch(saveFailed);
+    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').put(s); t.objectStore('meta').put(list, 'trash'); }).catch(saveFailed);
     if (!s.finishedAt) { S.active = s; S.activeIdx = firstIncomplete(); enterWorkout(); } else render();
     toast('Тренування повернуто.');
   }
@@ -1836,9 +1907,9 @@
     if (!s) return;
     const anything = s.entries.some((e) => e.sets.length || e.cardio);
     if (anything) trashSession(s);
-    else { S.sessions = S.sessions.filter((x) => x !== s); del('sessions', s.id).catch(saveFailed); }
+    else { S.sessions = S.sessions.filter((x) => x !== s); del('sessions', s.id).then(() => journal.drop(s.id), saveFailed); }
     endWorkoutUi();
-    toast(anything ? 'Тренування видалено. Повернути можна на головному екрані.' : 'Порожнє тренування скасовано.', { ms: 4000 });
+    toast(anything ? 'Тренування видалено. Тиждень його можна повернути з головного екрана.' : 'Порожнє тренування скасовано.', { ms: 4000 });
   }
   function checkStale() { // після 3 годин без запису пропонуємо завершити
     const s = S.active;
@@ -1981,7 +2052,7 @@
       if (s.note) app(b, h('p', { class: 'sect', style: 'margin-left:0' }, 'Нотатка'), h('p', { style: 'white-space:pre-wrap;margin-top:0' }, s.note));
       b.appendChild(h('div', { class: 'actions col' }, h('button', { class: 'btn wide danger', onclick: () => {
         trashSession(s); closeSheet(); S.tab = 'train'; render();
-        toast('Тренування видалено. Повернути можна на головному екрані.', { ms: 4000 });
+        toast('Тренування видалено. Тиждень його можна повернути з головного екрана.', { ms: 4000 });
       } }, 'Видалити тренування')));
     }, { full: true, onClose: render });
   }
@@ -2057,7 +2128,7 @@
     await tx(['snapshots'], 'readwrite', (t) => {
       t.objectStore('snapshots').put({ id: uuid(), ts: Date.now(), reason, appVersion: APP_VERSION, data });
       all.slice(4).forEach((x) => t.objectStore('snapshots').delete(x.id));
-    });
+    }, 30000);
   }
 
   // Перевірка файлу копії: беремо лише відомі поля з перевіреними типами, решту відкидаємо.
@@ -2176,7 +2247,8 @@
         if (data.queueStart) m.put(data.queueStart, 'queueStart');
         DATA_STORES.forEach((n) => data[n].forEach((row) => t.objectStore(n).put(row)));
       }
-    });
+    }, 30000);
+    journal.clear();
     Timer.stop(); Awake.off();
     S.inWorkout = false; S.drafts = {}; S.activeIdx = 0; S.justDone = null; S.notice = null; S.tab = 'train';
     S.pre = { sleep: null, energy: null, pain: '', dayId: null };
@@ -2331,7 +2403,7 @@
             onclick: () => { startDay = id; paint(); } }, 'День ' + id + ' · ' + dayOf(p, id).name))),
           h('div', { class: 'actions col' }, h('button', { class: 'btn primary big', id: 'onb-done', onclick: async () => {
             try { await setMeta('queueStart', startDay); await setMeta('onboarded', true); } catch (e) { saveFailed(e); }
-            root.remove(); render();
+            guardTaps(); root.remove(); render();
           } }, 'Готово'), h('button', { class: 'btn wide ghost', onclick: () => { step--; paint(); } }, 'Назад')));
       }
       root.appendChild(panel);
@@ -2348,7 +2420,7 @@
     initSW(); // першим: якщо далі щось зламається, оновлення все одно зможе прийти
     try {
       if (!window.indexedDB) throw new Error('IndexedDB недоступна');
-      db = await openDb(); await flushJournal(); await loadAll(); await seed();
+      db = await timed(openDb(), 8000, 'Відкриття'); await flushJournal(); await loadAll(); await seed();
     } catch (e) {
       logError('boot', e);
       fatal(e && e.name === 'VersionError' ? 'Дані на телефоні створені новішою версією застосунку. Закрий «Підхід» і відкрий знову, щоб він оновився.'
