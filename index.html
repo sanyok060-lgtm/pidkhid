@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Підхід">
+<meta name="theme-color" content="#0b0d10">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Підхід · тест iPhone</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --text: #f2f4f7;
+    --muted: rgba(242, 244, 247, 0.72);
+    --line: rgba(255, 255, 255, 0.16);
+    --accent: #c8f53c;
+    --ok: #6ee7b7;
+    --warn: #fcd34d;
+    --fail: #fca5a5;
+    --card: rgba(20, 23, 29, 0.66);
+  }
+  html { font: -apple-system-body; -webkit-text-size-adjust: 100%; height: 100%; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+    color: var(--text); background: var(--bg);
+    -webkit-touch-callout: none;
+  }
+  .bg { position: fixed; inset: 0; background: url(bg/test-bg.jpg) center / cover no-repeat; z-index: 0; }
+  .bg-blur { inset: -60px; filter: blur(30px) saturate(1.3) brightness(0.6); transition: opacity .25s; }
+  .bg-sharp { transition: opacity .25s; opacity: 0; }
+  body.real-blur .bg-sharp { opacity: 1; }
+  body.real-blur .bg-blur { opacity: 0; }
+  .shade { position: fixed; inset: 0; z-index: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.2) 40%, rgba(0,0,0,.65) 100%); }
+
+  header.glass {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    padding: calc(env(safe-area-inset-top) + 8px) 16px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: rgba(14, 16, 21, 0.45);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 700; font-size: 1.15rem; letter-spacing: .2px; }
+  .brand small { display: block; font-weight: 500; font-size: .75rem; color: var(--muted); }
+  .score { font-variant-numeric: tabular-nums; font-weight: 700; padding: 6px 12px; border-radius: 999px;
+    background: rgba(200, 245, 60, .16); color: var(--accent); font-size: .9rem; }
+
+  #scroller {
+    position: fixed; inset: 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(var(--hdr-h, 74px) + 12px) 14px calc(env(safe-area-inset-bottom) + 96px);
+  }
+  .card {
+    background: var(--card); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 22px; padding: 16px; margin: 0 0 12px;
+  }
+  body.real-blur .card {
+    background: rgba(255,255,255,.08);
+    -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+  }
+  .card.note { border-color: rgba(200,245,60,.35); }
+  .card.alert { border-color: rgba(252,211,77,.5); background: rgba(60, 45, 10, .72); }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .row h3 { font-size: 1rem; margin: 0; }
+  p { margin: 8px 0; line-height: 1.4; }
+  .how { color: var(--muted); font-size: .9rem; }
+  .detail { font-size: .88rem; white-space: pre-wrap; word-break: break-word; }
+  .detail:empty { display: none; }
+  ol.steps { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+  .pill { flex: none; font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+    background: rgba(255,255,255,.14); color: var(--muted); white-space: nowrap; }
+  .pill.ok { background: rgba(52,211,153,.2); color: var(--ok); }
+  .pill.warn { background: rgba(251,191,36,.2); color: var(--warn); }
+  .pill.fail { background: rgba(248,113,113,.2); color: var(--fail); }
+  .pill.info { background: rgba(147,197,253,.18); color: #bfdbfe; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button, .btn, input, select, textarea { font: inherit; }
+  .btn {
+    min-height: 44px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(255,255,255,.12); color: var(--text); font-weight: 600; font-size: .95rem;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--accent); color: #111; border: none; }
+  .btn.small { min-height: 40px; padding: 0 12px; font-size: .85rem; }
+  .field { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(0,0,0,.35); color: var(--text); padding: 10px 12px; font-size: 1rem; }
+  textarea.field { min-height: 90px; resize: vertical; font-size: 1rem; }
+  .big { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .scen { border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; margin-top: 10px; }
+  .scen b { display: block; margin-bottom: 4px; font-size: .92rem; }
+  .flash { animation: flash 1s ease 3; }
+  @keyframes flash { 50% { background: rgba(200,245,60,.45); } }
+  .mini { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: .9rem; }
+  .mini span:nth-child(even) { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .list-card { min-height: 84px; display: flex; flex-direction: column; justify-content: center; }
+  .list-card .w { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+
+  nav.tabbar {
+    position: fixed; left: 10px; right: 10px; z-index: 10;
+    bottom: calc(env(safe-area-inset-bottom) + 6px);
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border-radius: 26px; border: 1px solid var(--line);
+    background: rgba(14, 16, 21, 0.45);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  }
+  nav.tabbar button { min-height: 58px; border: none; background: none; color: var(--muted);
+    font-size: .78rem; font-weight: 600; }
+  nav.tabbar button.on { color: var(--accent); }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+    background: rgba(0,0,0,.8); padding: 10px 16px; border-radius: 14px; font-size: .9rem; }
+  .probe { position: fixed; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+</style>
+</head>
+<body>
+<div class="bg bg-sharp" aria-hidden="true"></div>
+<div class="bg bg-blur" aria-hidden="true"></div>
+<div class="shade" aria-hidden="true"></div>
+<div class="probe" id="probe"></div>
+
+<header class="glass">
+  <div class="brand">Підхід<small id="hdr-sub">тест iPhone</small></div>
+  <div class="score" id="score">0 / 13</div>
+</header>
+
+<main id="scroller">
+  <section class="card alert hidden" id="banner-safari">
+    <h2>Відкрито в Safari, а не з іконки</h2>
+    <p>Тут дані зберігаються окремо і можуть зникнути. Встанови застосунок:</p>
+    <ol class="steps">
+      <li>У Safari натисни «•••» (меню сторінки), потім «Поширити» (квадрат зі стрілкою).</li>
+      <li>Вибери «На Початковий екран».</li>
+      <li>Перемикач «Відкрити як вебпрограму» має бути увімкнений → «Додати».</li>
+      <li>Закрий Safari і відкрий «Підхід» з іконки.</li>
+    </ol>
+  </section>
+
+  <section class="card note hidden" id="banner-update">
+    <h2>Доступна нова версія</h2>
+    <p id="update-text">Онови, щоб отримати зміни. Дані збережуться.</p>
+    <div class="actions"><button class="btn primary" id="btn-update">Оновити зараз</button></div>
+  </section>
+
+  <section class="card note">
+    <h2>Що це</h2>
+    <p class="how">Це не сам застосунок, а перевірка: що з потрібного нам iPhone реально вміє. Пройди тести зверху вниз, а потім натисни «Скопіювати звіт» і встав його в чат із Claude.</p>
+    <p class="how">Версію iOS введи з Параметри → Загальні → Про пристрій:</p>
+    <input class="field" id="ios-input" placeholder="Наприклад, 26.2" autocomplete="off">
+    <div class="actions">
+      <button class="btn primary" id="btn-report">Скопіювати звіт</button>
+    </div>
+    <p class="detail" id="report-status"></p>
+    <textarea class="field hidden" id="report-fallback" readonly></textarea>
+  </section>
+
+  <!-- 1 -->
+  <section class="card" data-test="t1">
+    <div class="row"><h3>1. Дані зберігаються</h3><span class="pill" id="st-t1">не перевірено</span></div>
+    <p class="how">Кожне відкриття застосунку записується в базу IndexedDB. Закрий застосунок свайпом з перемикача програм і відкрий знову: лічильник має зрости.</p>
+    <p class="detail" id="dt-t1"></p>
+  </section>
+
+  <!-- 2 -->
+  <section class="card" data-test="t2">
+    <div class="row"><h3>2. Режим і захист сховища</h3><span class="pill" id="st-t2">не перевірено</span></div>
+    <p class="how">Перевіряє, чи відкрито з іконки, і просить iOS не видаляти дані (persist).</p>
+    <div class="actions"><button class="btn" id="btn-t2">Перевірити</button></div>
+    <p class="detail" id="dt-t2"></p>
+  </section>
+
+  <!-- 3 -->
+  <section class="card" data-test="t3">
+    <div class="row"><h3>3. Скло і плавність</h3><span class="pill" id="st-t3">не перевірено</span></div>
+    <p class="how">Зараз картки — напівпрозорі поверх заздалегідь розмитого фону. Прокрути список «Тест прокрутки» внизу сторінки вгору-вниз. Потім увімкни «справжнє скло» і прокрути ще раз. Порівняй плавність і читабельність. Цифри к/с — орієнтир (Safari зазвичай обмежує сторінки ~60 к/с, у режимі енергозбереження — менше); головне — твоє враження.</p>
+    <div class="actions">
+      <button class="btn" id="btn-blur">Увімкнути справжнє скло</button>
+    </div>
+    <div class="actions">
+      <button class="btn small" data-verdict="t3" data-v="ok">Обидва варіанти плавні й читаються</button>
+      <button class="btn small" data-verdict="t3" data-v="warn">Справжнє скло гальмує</button>
+      <button class="btn small" data-verdict="t3" data-v="fail">Погано читається</button>
+    </div>
+    <p class="detail" id="dt-t3"></p>
+  </section>
+
+  <!-- 4 -->
+  <section class="card" data-test="t4">
+    <div class="row"><h3>4. Резервна копія у «Файли»</h3><span class="pill" id="st-t4">не перевірено</span></div>
+    <p class="how">Натисни кнопку → у меню вибери «Зберегти у Файли» → iCloud Drive. Так працюватиме щотижнева копія.</p>
+    <div class="actions"><button class="btn" id="btn-t4">Поділитися тестовим файлом</button></div>
+    <p class="detail" id="dt-t4"></p>
+  </section>
+
+  <!-- 5 -->
+  <section class="card" data-test="t5">
+    <div class="row"><h3>5. Відновлення з файлу</h3><span class="pill" id="st-t5">не перевірено</span></div>
+    <p class="how">Вибери файл <b>pidkhid-test.json</b>, який щойно зберіг у тесті 4.</p>
+    <div class="actions"><label class="btn" for="file-t5">Вибрати файл</label>
+      <input type="file" id="file-t5" class="hidden" accept="application/json,.json,text/plain"></div>
+    <p class="detail" id="dt-t5"></p>
+  </section>
+
+  <!-- 6 -->
+  <section class="card" data-test="t6">
+    <div class="row"><h3>6. Екран не гасне</h3><span class="pill" id="st-t6">не перевірено</span></div>
+    <p class="how">Щоб тест був чесним, тимчасово постав Автозамикання на 30 с (Параметри → Дисплей і яскравість → Автозамикання). Натисни кнопку і не торкайся телефона 1 хвилину: екран не має згаснути. Потім згорни застосунок і поверни: має з'явитися «повторно увімкнено 1 р.», і знову не торкайся 1 хв. Після тесту поверни Автозамикання як було.</p>
+    <div class="actions"><button class="btn" id="btn-t6">Тримати екран 2 хв</button></div>
+    <p class="detail" id="wake-state"></p>
+    <div class="actions">
+      <button class="btn small" data-verdict="t6" data-v="ok">Екран не згас</button>
+      <button class="btn small" data-verdict="t6" data-v="fail">Екран згас</button>
+    </div>
+    <p class="detail" id="dt-t6"></p>
+  </section>
+
+  <!-- 7 -->
+  <section class="card" data-test="t7">
+    <div class="row"><h3>7. Звуковий сигнал таймера</h3><span class="pill" id="st-t7">не перевірено</span></div>
+    <p class="how">Кожна кнопка «Біп» грає сигнал одразу і ще раз через 5 с. Перевір три ситуації й відміть результат.</p>
+    <div class="scen">
+      <b>а) Беззвучний режим УВІМКНЕНО (перемикач збоку), тип «ambient»</b>
+      <div class="actions">
+        <button class="btn small" data-beep="ambient">Біп</button>
+        <button class="btn small" data-aud="a" data-v="так">Чути</button>
+        <button class="btn small" data-aud="a" data-v="ні">Не чути</button>
+      </div>
+    </div>
+    <div class="scen">
+      <b>б) Беззвучний режим УВІМКНЕНО, тип «playback»</b>
+      <div class="actions">
+        <button class="btn small" data-beep="playback">Біп</button>
+        <button class="btn small" data-aud="b" data-v="так">Чути</button>
+        <button class="btn small" data-aud="b" data-v="ні">Не чути</button>
+      </div>
+    </div>
+    <div class="scen">
+      <b>в) Звук увімкнено, грає музика (Spotify тощо), тип «transient»</b>
+      <div class="actions">
+        <button class="btn small" data-beep="transient">Біп</button>
+        <button class="btn small" data-aud="c" data-v="чути, музика грає далі">Чути, музика грає</button>
+        <button class="btn small" data-aud="c" data-v="музика стала на паузу">Музика на паузі</button>
+        <button class="btn small" data-aud="c" data-v="не чути">Не чути</button>
+      </div>
+    </div>
+    <p class="detail" id="dt-t7"></p>
+  </section>
+
+  <!-- 8 -->
+  <section class="card" data-test="t8">
+    <div class="row"><h3>8. Таймер після блокування</h3><span class="pill" id="st-t8">не перевірено</span></div>
+    <p class="how">Звук увімкни (перемикач беззвучного режиму вимкнено). Натисни «Старт 60 с», одразу заблокуй телефон кнопкою збоку, почекай ~70 с і розблокуй. Таймер має показати правильний час. Відміть, чи пролунав сигнал, поки екран був заблокований.</p>
+    <div class="big" id="timer-view">1:00</div>
+    <div class="actions"><button class="btn" id="btn-t8">Старт 60 с</button></div>
+    <div class="actions">
+      <button class="btn small" data-verdict-sub="t8" data-v="сигнал був, поки телефон заблокований">Сигнал був під час блокування</button>
+      <button class="btn small" data-verdict-sub="t8" data-v="сигналу під час блокування не було">Сигналу не було</button>
+    </div>
+    <p class="detail" id="dt-t8"></p>
+  </section>
+
+  <!-- 9 -->
+  <section class="card" data-test="t9">
+    <div class="row"><h3>9. Копіювання довгого звіту</h3><span class="pill" id="st-t9">не перевірено</span></div>
+    <p class="how">Три способи скопіювати ~30 тис. символів (як звіт за 8 тижнів). Натисни кожну кнопку по черзі; після кожної можна вставити текст у поле нижче й перевірити довжину.</p>
+    <div class="actions">
+      <button class="btn small" id="btn-t9a">А. Готовий текст</button>
+      <button class="btn small" id="btn-t9b">Б. Після читання бази</button>
+      <button class="btn small" id="btn-t9c">В. ClipboardItem</button>
+    </div>
+    <textarea class="field" id="paste-t9" placeholder="Довге натискання тут → «Вставити»"></textarea>
+    <p class="detail" id="dt-t9"></p>
+  </section>
+
+  <!-- 10 -->
+  <section class="card" data-test="t10">
+    <div class="row"><h3>10. Введення ваги з комою</h3><span class="pill" id="st-t10">не перевірено</span></div>
+    <p class="how">Введи <b>62,5</b> з клавіатури, що відкриється.</p>
+    <input class="field" id="inp-t10" inputmode="decimal" autocomplete="off" placeholder="вага, кг">
+    <p class="detail" id="dt-t10"></p>
+  </section>
+
+  <!-- 11 -->
+  <section class="card" data-test="t11">
+    <div class="row"><h3>11. Верх і низ екрана</h3><span class="pill" id="st-t11">не перевірено</span></div>
+    <p class="how">Подивись на шапку «Підхід» зверху і панель вкладок знизу: нічого не має ховатися під Dynamic Island чи смугою внизу.</p>
+    <div class="mini" id="metrics"></div>
+    <div class="actions">
+      <button class="btn small" data-verdict="t11" data-v="ok">Верх і низ правильні</button>
+      <button class="btn small" data-verdict="t11" data-v="fail">Щось налазить або є смуга</button>
+    </div>
+    <p class="detail" id="dt-t11"></p>
+  </section>
+
+  <!-- 12 -->
+  <section class="card" data-test="t12">
+    <div class="row"><h3>12. Робота без інтернету</h3><span class="pill" id="st-t12">не перевірено</span></div>
+    <p class="how">Закрий застосунок свайпом з перемикача програм, увімкни авіарежим (і вимкни Wi‑Fi, якщо він лишився ввімкненим) і відкрий «Підхід» з іконки. Якщо сторінка відкрилась — тест пройдено автоматично. Потім вимкни авіарежим.</p>
+    <p class="detail" id="sw-state"></p>
+    <p class="detail" id="dt-t12"></p>
+  </section>
+
+  <!-- 13 -->
+  <section class="card" data-test="t13">
+    <div class="row"><h3>13. Оновлення без втрати даних</h3><span class="pill" id="st-t13">не перевірено</span></div>
+    <p class="how">Коли Claude опублікує версію 0.2, відкрий застосунок: з'явиться банер «Доступна нова версія». Натисни «Оновити зараз» — лічильник із тесту 1 має зберегтися.</p>
+    <p class="detail" id="dt-t13"></p>
+  </section>
+
+  <h2 style="margin:18px 4px 10px">Тест прокрутки (для тесту 3)</h2>
+  <div id="scroll-list"></div>
+</main>
+
+<nav class="tabbar" aria-label="Вкладки">
+  <button class="on">Тренування</button>
+  <button>Прогрес</button>
+  <button>Тіло</button>
+  <button>Програма</button>
+</nav>
+
+<script>
+(() => {
+  'use strict';
+  const APP_VERSION = '0.1.0';
+  const TESTS = [
+    ['t1', 'Дані зберігаються (IndexedDB)'],
+    ['t2', 'Режим і захист сховища'],
+    ['t3', 'Скло і плавність'],
+    ['t4', 'Резервна копія у Файли'],
+    ['t5', 'Відновлення з файлу'],
+    ['t6', 'Екран не гасне (Wake Lock)'],
+    ['t7', 'Звуковий сигнал'],
+    ['t8', 'Таймер після блокування'],
+    ['t9', 'Копіювання 30 тис. символів'],
+    ['t10', 'Вага з комою'],
+    ['t11', 'Верх і низ екрана'],
+    ['t12', 'Робота без інтернету'],
+    ['t13', 'Оновлення без втрати даних']
+  ];
+  const LABEL = { ok: 'OK', warn: 'частково', fail: 'не працює', info: 'інфо' };
+  const KEY = 'pidkhid-smoke-v1';
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- збереження результатів ----------
+  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+  const state = load();
+  state.results = state.results || {};
+  state.extra = state.extra || {};
+
+  function setResult(id, s, d) {
+    state.results[id] = { s, d, v: (state.results[id] || {}).v, ts: Date.now() };
+    save(); renderResult(id); renderScore();
+  }
+  function renderResult(id) {
+    const r = state.results[id];
+    const pill = $('st-' + id), dt = $('dt-' + id);
+    if (!pill) return;
+    pill.className = 'pill' + (r ? ' ' + r.s : '');
+    pill.textContent = r ? LABEL[r.s] : 'не перевірено';
+    if (dt) dt.textContent = r ? r.d : '';
+  }
+  function renderScore() {
+    const n = TESTS.filter(([id]) => state.results[id] && state.results[id].s === 'ok').length;
+    $('score').textContent = n + ' / ' + TESTS.length;
+  }
+  TESTS.forEach(([id]) => renderResult(id));
+  renderScore();
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2200);
+  }
+  const fmtTime = (ts) => new Date(ts).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const mb = (b) => (b / 1048576).toFixed(1) + ' МБ';
+
+  // ---------- висота шапки (росте з Dynamic Type) ----------
+  const hdr = document.querySelector('header.glass');
+  const setHdr = () => document.documentElement.style.setProperty('--hdr-h', hdr.offsetHeight + 'px');
+  setHdr();
+  if (window.ResizeObserver) new ResizeObserver(setHdr).observe(hdr);
+
+  // ---------- середовище ----------
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ua = navigator.userAgent;
+  const uaOs = (ua.match(/OS (\d+)[._](\d+)(?:[._](\d+))? like Mac OS X/) || []).slice(1).filter(Boolean).join('.');
+  const safariVer = (ua.match(/Version\/([\d.]+)/) || [])[1] || '';
+  $('hdr-sub').textContent = 'тест iPhone · v' + APP_VERSION + (standalone ? '' : ' · Safari');
+  if (!standalone) $('banner-safari').classList.remove('hidden');
+  const iosInput = $('ios-input');
+  iosInput.value = state.extra.ios || '';
+  iosInput.addEventListener('input', () => { state.extra.ios = iosInput.value.trim(); save(); });
+
+  // ---------- IndexedDB ----------
+  function idbOpen() {
+    return new Promise((res, rej) => {
+      const rq = indexedDB.open('pidkhid-smoke', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+  }
+  function idbGet(db, key) {
+    return new Promise((res, rej) => {
+      const rq = db.transaction('kv', 'readonly').objectStore('kv').get(key);
+      rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+    });
+  }
+  function idbPut(db, key, val) {
+    return new Promise((res, rej) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(val, key);
+      tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+    });
+  }
+  let dbPromise = null;
+  const getDb = () => (dbPromise = dbPromise || idbOpen());
+
+  // Тест 1: лічильник запусків
+  let launches = null;
+  (async () => {
+    try {
+      const db = await getDb();
+      const v = (await idbGet(db, 'launches')) || { count: 0, first: Date.now() };
+      const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+      if (nav.type !== 'reload' || v.count === 0) { // перезавантаження сторінки не рахуємо як відкриття
+        v.count += 1; v.last = Date.now(); v.mode = standalone ? 'іконка' : 'Safari';
+        await idbPut(db, 'launches', v);
+      }
+      const back = await idbGet(db, 'launches');
+      launches = back;
+      if (!back || back.count !== v.count) throw new Error('прочитано не те, що записано');
+      if (!standalone) setResult('t1', 'warn', 'Відкрито в Safari: цей тест рахується лише в застосунку з іконки. Відкриттів тут: ' + back.count + '.');
+      else if (back.count >= 2) setResult('t1', 'ok', 'Відкриттів збережено: ' + back.count + ', перше — ' + fmtTime(back.first) + '.');
+      else setResult('t1', 'warn', 'Записано перше відкриття. Закрий застосунок свайпом з перемикача програм і відкрий знову: має стати 2.');
+    } catch (e) {
+      setResult('t1', 'fail', (e.name || 'Помилка') + ': ' + e.message);
+    } finally {
+      afterLaunchCount();
+    }
+  })();
+
+  // Тест 2: режим і persist
+  async function storageInfo(askPersist) {
+    const parts = ['Відкрито: ' + (standalone ? 'з іконки (standalone)' : 'у Safari')];
+    let persisted = null;
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        if (askPersist) parts.push('persist(): ' + (await navigator.storage.persist()));
+        persisted = await navigator.storage.persisted();
+        parts.push('persisted(): ' + persisted);
+      } else parts.push('Storage API: немає');
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        parts.push('Використано ' + mb(est.usage || 0) + ' з ' + mb(est.quota || 0));
+      }
+    } catch (e) { parts.push('Помилка: ' + e.message); }
+    const s = standalone && persisted ? 'ok' : (standalone ? 'warn' : 'fail');
+    setResult('t2', s, parts.join('\n') + (s === 'warn' ? '\niOS не підтвердила захист: копії робитимемо частіше.' : ''));
+  }
+  $('btn-t2').addEventListener('click', () => storageInfo(true));
+  if (!state.results.t2) storageInfo(false);
+
+  // ---------- Тест 3: скло і FPS ----------
+  const list = $('scroll-list');
+  const frag = document.createDocumentFragment();
+  const names = ['Жим штанги лежачи', 'Тяга штанги в нахилі', 'Присідання', 'Біцепс на лаві Скотта', 'Розгинання з-за голови', 'Бокові підйоми'];
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement('div');
+    c.className = 'card list-card';
+    const t = document.createElement('div'); t.textContent = names[i % names.length] + ' · підхід ' + ((i % 4) + 1);
+    const w = document.createElement('div'); w.className = 'w'; w.textContent = (40 + (i * 2.5) % 50) + ' кг × ' + (8 + (i % 5));
+    c.appendChild(t); c.appendChild(w); frag.appendChild(c);
+  }
+  list.appendChild(frag);
+
+  state.extra.fps = state.extra.fps || {};
+  let realBlur = false, scrolling = false, frames = 0, lastT = 0, samples = [], scrollTimer = null;
+  const scroller = $('scroller');
+  function fpsText() {
+    const f = state.extra.fps;
+    const one = (k, label) => f[k] ? label + ': у середньому ' + f[k].avg + ' к/с, мінімум ' + f[k].min : label + ': ще не міряли';
+    const sup = (window.CSS && (CSS.supports('backdrop-filter', 'blur(4px)') || CSS.supports('-webkit-backdrop-filter', 'blur(4px)'))) ? 'так' : 'ні';
+    return 'backdrop-filter підтримується: ' + sup + '\n' + one('fill', 'Розмитий фон + заливка') + '\n' + one('real', 'Справжнє скло на картках');
+  }
+  function tick(t) {
+    frames++;
+    if (t - lastT >= 500) { samples.push(frames * 1000 / (t - lastT)); frames = 0; lastT = t; }
+    if (scrolling) requestAnimationFrame(tick);
+  }
+  scroller.addEventListener('scroll', () => {
+    if (!scrolling) { scrolling = true; frames = 0; lastT = performance.now(); samples = []; requestAnimationFrame(tick); }
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      scrolling = false;
+      if (samples.length) {
+        const avg = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+        const min = Math.round(Math.min(...samples));
+        state.extra.fps[realBlur ? 'real' : 'fill'] = { avg, min };
+        save();
+        const r = state.results.t3;
+        if (!r || r.s === 'info') setResult('t3', 'info', fpsText());
+        else setResult('t3', r.s, fpsText() + '\nОцінка: ' + (r.v || ''));
+      }
+    }, 350);
+  }, { passive: true });
+  $('btn-blur').addEventListener('click', () => {
+    realBlur = !realBlur;
+    document.body.classList.toggle('real-blur', realBlur);
+    $('btn-blur').textContent = realBlur ? 'Повернути розмитий фон' : 'Увімкнути справжнє скло';
+  });
+
+  // Вердикти користувача
+  document.querySelectorAll('[data-verdict]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.verdict, v = b.dataset.v, label = b.textContent;
+    let base = '';
+    if (id === 't3') base = fpsText() + '\n';
+    if (id === 't6') base = $('wake-state').textContent + '\n';
+    if (id === 't11') base = metricsText() + '\n';
+    setResult(id, v, base + 'Оцінка: ' + label);
+    state.results[id].v = label; save();
+  }));
+
+  // ---------- Тест 4: Web Share файлу ----------
+  const shareFile = new File(
+    [JSON.stringify({ app: 'pidkhid', kind: 'smoke-test', version: APP_VERSION, createdAt: new Date().toISOString(), sample: { kg: 62.5, reps: 10, rir: 2 } }, null, 2)],
+    'pidkhid-test.json', { type: 'application/json' }
+  );
+  let sharing = false;
+  $('btn-t4').addEventListener('click', () => {
+    if (sharing) return;
+    if (!navigator.canShare || !navigator.canShare({ files: [shareFile] })) {
+      setResult('t4', 'fail', 'Обмін файлами (Web Share) тут недоступний.');
+      return;
+    }
+    sharing = true;
+    navigator.share({ files: [shareFile] })
+      .finally(() => { sharing = false; })
+      .then(() => setResult('t4', 'ok', 'Файл передано. Перевір у «Файлах», що pidkhid-test.json є.'))
+      .catch((e) => {
+        if (e.name === 'AbortError') setResult('t4', 'warn', 'Меню відкрилось, але було закрите без вибору. Спробуй ще раз і вибери «Зберегти у Файли».');
+        else setResult('t4', 'fail', e.name + ': ' + e.message);
+      });
+  });
+
+  // ---------- Тест 5: читання файлу ----------
+  $('file-t5').addEventListener('change', (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    f.text().then((txt) => {
+      try {
+        const obj = JSON.parse(txt);
+        if (obj && obj.app === 'pidkhid') setResult('t5', 'ok', 'Прочитано ' + f.name + ' (' + f.size + ' Б). Ключі: ' + Object.keys(obj).join(', '));
+        else setResult('t5', 'warn', 'Файл прочитано, але це не копія «Підходу» (' + f.name + '). Вибери pidkhid-test.json.');
+      } catch (e) {
+        setResult('t5', 'fail', 'Файл відкрився, але це не JSON: ' + e.message);
+      }
+    }).catch((e) => setResult('t5', 'fail', e.name + ': ' + e.message));
+    ev.target.value = '';
+  });
+
+  // ---------- Тест 6: Wake Lock ----------
+  let wl = null, wantWake = false, wakeUntil = 0, reacquired = 0;
+  const wakeState = $('wake-state');
+  async function acquireWake() {
+    try {
+      wl = await navigator.wakeLock.request('screen');
+      wakeState.textContent = 'Wake Lock активний' + (reacquired ? ' (повторно увімкнено ' + reacquired + ' р.)' : '') + '. Не торкайся екрана.';
+      wl.addEventListener('release', () => { if (wantWake) wakeState.textContent = 'Wake Lock знятий системою (згорнуто?). Повернись у застосунок.'; });
+      if (!state.results.t6 || state.results.t6.s !== 'ok' && state.results.t6.s !== 'fail') setResult('t6', 'info', 'Wake Lock отримано. Відміть результат кнопками нижче.');
+    } catch (e) {
+      wakeState.textContent = '';
+      setResult('t6', 'fail', 'Не вдалося увімкнути: ' + e.name + ': ' + e.message);
+    }
+  }
+  $('btn-t6').addEventListener('click', () => {
+    if (!('wakeLock' in navigator)) { setResult('t6', 'fail', 'Screen Wake Lock API немає в цій версії iOS.'); return; }
+    wantWake = true; wakeUntil = Date.now() + 120000; reacquired = 0;
+    acquireWake();
+    setTimeout(() => {
+      wantWake = false;
+      if (wl) wl.release().catch(() => {});
+      wakeState.textContent = 'Тест завершено, Wake Lock вимкнено.';
+    }, 120000);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && wantWake && Date.now() < wakeUntil && (!wl || wl.released)) {
+      reacquired++; acquireWake();
+    }
+  });
+
+  // ---------- Тест 7: звук ----------
+  let ctx = null;
+  function ensureCtx() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ctx) ctx = new AC();
+    if (ctx.state !== 'running') ctx.resume();
+    return ctx;
+  }
+  function beepAt(c, when) {
+    [[880, 0], [1320, 0.18]].forEach(([freq, off]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, when + off);
+      g.gain.exponentialRampToValueAtTime(0.5, when + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + off + 0.16);
+      o.connect(g); g.connect(c.destination);
+      o.start(when + off); o.stop(when + off + 0.18);
+    });
+  }
+  const audioSupported = !!(navigator.audioSession && 'type' in navigator.audioSession);
+  function freshCtx(type) { // окремий AudioContext на кожен сценарій, тип сесії — до створення
+    try { if (audioSupported) navigator.audioSession.type = type; } catch (e) { /* ignore */ }
+    if (ctx) { ctx.close().catch(() => {}); ctx = null; }
+    return ensureCtx();
+  }
+  state.extra.audio = state.extra.audio || {};
+  function audioText() {
+    const a = state.extra.audio;
+    return 'Audio Session API: ' + (audioSupported ? 'є' : 'немає (тип не змінюється)') +
+      '\nа) беззвучний + ambient: ' + (a.a || '—') +
+      '\nб) беззвучний + playback: ' + (a.b || '—') +
+      '\nв) музика + transient: ' + (a.c || '—') +
+      '\nстан AudioContext: ' + (ctx ? ctx.state : '—');
+  }
+  document.querySelectorAll('[data-beep]').forEach((b) => b.addEventListener('click', () => {
+    const c = freshCtx(b.dataset.beep);
+    if (!c) { setResult('t7', 'fail', 'Web Audio недоступний.'); return; }
+    beepAt(c, c.currentTime + 0.05);
+    beepAt(c, c.currentTime + 5);
+    toast('Біп зараз і через 5 с');
+  }));
+  document.querySelectorAll('[data-aud]').forEach((b) => b.addEventListener('click', () => {
+    state.extra.audio[b.dataset.aud] = b.dataset.v; save();
+    const a = state.extra.audio;
+    // OK: playback чути в беззвучному, а ambient — ні (тобто перемикач справді був увімкнений)
+    const s = a.b === 'так' && a.a === 'ні' ? 'ok' : a.b === 'так' ? 'warn' : a.b === 'ні' ? 'fail' : 'info';
+    setResult('t7', s, audioText());
+  }));
+
+  // ---------- Тест 8: таймер ----------
+  const TKEY = 'pidkhid-smoke-timer';
+  let timerRaf = null;
+  function readTimer() { try { return JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) { return null; } }
+  function renderTimer() {
+    const t = readTimer();
+    const view = $('timer-view');
+    if (!t) { view.textContent = '1:00'; return; }
+    const left = Math.ceil((t.start + t.dur * 1000 - Date.now()) / 1000);
+    if (left > 0) {
+      view.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      timerRaf = setTimeout(renderTimer, 250);
+    } else {
+      const ago = -left;
+      view.textContent = '0:00';
+      if (!t.done) {
+        t.done = true; localStorage.setItem(TKEY, JSON.stringify(t));
+        const end = t.start + t.dur * 1000;
+        const hidden = !!(t.hiddenAt && t.hiddenAt < end && !(t.shownAt && t.shownAt > t.hiddenAt && t.shownAt < end));
+        if (ago <= 2 && !hidden) {
+          view.classList.add('flash'); setTimeout(() => view.classList.remove('flash'), 3000);
+        }
+        const msg = hidden || ago > 2
+          ? 'Час вийшов ' + ago + ' с тому, поки застосунок був згорнутий. Показ правильний: таймер рахує від часу старту.'
+          : 'Таймер дійшов до нуля на екрані.';
+        setResult('t8', hidden || ago > 2 ? 'ok' : 'info', msg + (t.sub ? '\n' + t.sub : ''));
+      }
+    }
+  }
+  $('btn-t8').addEventListener('click', () => {
+    const c = freshCtx('playback');
+    if (c) beepAt(c, c.currentTime + 60); // сигнал заплановано на кінець відпочинку
+    clearTimeout(timerRaf);
+    localStorage.setItem(TKEY, JSON.stringify({ start: Date.now(), dur: 60 }));
+    renderTimer();
+  });
+  document.addEventListener('visibilitychange', () => {
+    const t = readTimer();
+    if (!t) return;
+    if (document.visibilityState === 'hidden' && !t.done) { t.hiddenAt = Date.now(); localStorage.setItem(TKEY, JSON.stringify(t)); }
+    if (document.visibilityState === 'visible') {
+      if (!t.done) { t.shownAt = Date.now(); localStorage.setItem(TKEY, JSON.stringify(t)); }
+      clearTimeout(timerRaf); renderTimer();
+    }
+  });
+  document.querySelectorAll('[data-verdict-sub="t8"]').forEach((b) => b.addEventListener('click', () => {
+    const r = state.results.t8;
+    const t = readTimer(); if (t) { t.sub = 'Звук: ' + b.dataset.v; localStorage.setItem(TKEY, JSON.stringify(t)); }
+    setResult('t8', r ? r.s : 'info', (r ? r.d.split('\nЗвук:')[0] + '\n' : '') + 'Звук: ' + b.dataset.v);
+  }));
+  renderTimer();
+
+  // ---------- Тест 9: буфер обміну ----------
+  const ex = ['Жим штанги лежачи', 'Тяга штанги в нахилі', 'Присідання', 'Біцепс на лаві Скотта', 'Розгинання з-за голови'];
+  let longText = '# Тестовий звіт «Підхід» (30 тис. символів)\n';
+  for (let i = 0; longText.length < 30000; i++) {
+    longText += '2026-12-' + String(1 + (i % 28)).padStart(2, '0') + ' · ' + 'ABC'[i % 3] + ' · ' + ex[i % ex.length] +
+      ': 60×10@2, 60×10@2, 60×9@1, 57.5×10@1\n';
+  }
+  state.extra.clip = state.extra.clip || {};
+  function clipText() {
+    const c = state.extra.clip;
+    return 'А (готовий текст): ' + (c.a || '—') + '\nБ (після читання бази): ' + (c.b || '—') + '\nВ (ClipboardItem): ' + (c.c || '—') +
+      (c.pasted ? '\nВставлено в поле: ' + c.pasted + ' символів з ' + longText.length : '');
+  }
+  function clipDone(k, ok, msg) {
+    state.extra.clip[k] = ok ? 'OK' : msg; save();
+    const c = state.extra.clip;
+    setResult('t9', c.a === 'OK' ? 'ok' : (c.b === 'OK' || c.c === 'OK' ? 'warn' : 'fail'), clipText());
+  }
+  $('btn-t9a').addEventListener('click', () => {
+    if (!navigator.clipboard) return clipDone('a', false, 'Clipboard API немає');
+    navigator.clipboard.writeText(longText).then(() => clipDone('a', true), (e) => clipDone('a', false, e.name + ': ' + e.message));
+  });
+  $('btn-t9b').addEventListener('click', async () => {
+    try {
+      const db = await getDb(); await idbGet(db, 'launches');
+      await navigator.clipboard.writeText(longText);
+      clipDone('b', true);
+    } catch (e) { clipDone('b', false, e.name + ': ' + e.message); }
+  });
+  $('btn-t9c').addEventListener('click', () => {
+    if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) return clipDone('c', false, 'ClipboardItem немає');
+    const blobPromise = getDb().then((db) => idbGet(db, 'launches')).then(() => new Blob([longText], { type: 'text/plain' }));
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': blobPromise })])
+      .then(() => clipDone('c', true), (e) => clipDone('c', false, e.name + ': ' + e.message));
+  });
+  $('paste-t9').addEventListener('input', (e) => {
+    const n = e.target.value.length;
+    if (n > 100) { state.extra.clip.pasted = n; save(); const r = state.results.t9; setResult('t9', r ? r.s : 'info', clipText()); e.target.value = ''; }
+  });
+
+  // ---------- Тест 10: кома ----------
+  $('inp-t10').addEventListener('input', (e) => {
+    const raw = e.target.value;
+    const n = parseFloat(raw.replace(',', '.'));
+    if (!raw) return;
+    if (raw.includes(',') && n === 62.5) setResult('t10', 'ok', 'Введено «' + raw + '» → збережеться як 62.5 кг. Кома працює.');
+    else if (n === 62.5) setResult('t10', 'ok', 'Введено «' + raw + '» → 62.5 кг (клавіатура дала крапку).');
+    else $('dt-t10').textContent = 'Розпізнано: ' + (isNaN(n) ? '—' : n) + ' кг';
+  });
+
+  // ---------- Тест 11: safe areas ----------
+  function metricsText() {
+    const cs = getComputedStyle($('probe'));
+    const px = (v) => Math.round(parseFloat(v) || 0);
+    const htmlFont = getComputedStyle(document.documentElement).fontSize;
+    return 'safe-area верх/низ: ' + px(cs.paddingTop) + ' / ' + px(cs.paddingBottom) + ' px' +
+      '\nвікно: ' + window.innerWidth + '×' + window.innerHeight + ', екран: ' + screen.width + '×' + screen.height + ' @' + window.devicePixelRatio + 'x' +
+      '\nбазовий шрифт (Dynamic Type): ' + htmlFont;
+  }
+  function renderMetrics() {
+    const box = $('metrics'); box.textContent = '';
+    metricsText().split('\n').forEach((line) => {
+      const i = line.indexOf(':');
+      const a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = line.slice(0, i); b.textContent = line.slice(i + 1).trim();
+      box.appendChild(a); box.appendChild(b);
+    });
+  }
+  renderMetrics();
+  window.addEventListener('resize', renderMetrics);
+
+  // ---------- Тест 12: офлайн + service worker ----------
+  function swLine(text) { $('sw-state').textContent = text; }
+  const viaSW = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  if (!navigator.onLine) {
+    if (viaSW) setResult('t12', 'ok', 'Сторінка відкрилась без мережі через service worker (' + fmtTime(Date.now()) + ').');
+    else setResult('t12', 'fail', 'Без мережі, але не через service worker (дав звичайний кеш). Повтори тест через 15 хв.');
+  } else if (!state.results.t12) {
+    setResult('t12', 'info', 'Зараз є мережа. Пройди тест в авіарежимі, як описано вище.');
+  }
+
+  let swReg = null, reloading = false, updateRequested = false;
+  function showUpdate(worker) {
+    $('banner-update').classList.remove('hidden');
+    $('btn-update').onclick = () => {
+      updateRequested = true; state.extra.updateClicked = true; save();
+      worker.postMessage({ type: 'SKIP_WAITING' });
+    };
+  }
+  function track(w) {
+    if (!w) return;
+    const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); };
+    check(); w.addEventListener('statechange', check);
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
+      swReg = reg;
+      swLine('Service worker: ' + (navigator.serviceWorker.controller ? 'активний, сторінка з кешу' : 'встановлюється (перезапусти застосунок)'));
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+      track(reg.installing);
+      reg.addEventListener('updatefound', () => track(reg.installing));
+    }).catch((e) => swLine('Service worker не зареєструвався: ' + e.message));
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Перше встановлення (clients.claim) теж дає controllerchange — тоді не перезавантажуємо.
+      if (!updateRequested) { swLine('Service worker: активний (щойно встановлено)'); return; }
+      if (reloading) return; reloading = true; location.reload();
+    });
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'VERSION') swLine('Service worker: активний, кеш ' + e.data.cache);
+    });
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'GET_VERSION' });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {});
+    });
+  } else {
+    swLine('Service worker: не підтримується');
+  }
+
+  // ---------- Тест 13: оновлення ----------
+  function afterLaunchCount() {
+    const prev = state.extra.lastVersion;
+    if (prev && prev !== APP_VERSION) {
+      const kept = !!(launches && state.extra.lastFirst && launches.first === state.extra.lastFirst);
+      setResult('t13', kept ? 'ok' : 'fail', 'Оновлено з ' + prev + ' до ' + APP_VERSION +
+        (state.extra.updateClicked ? ' через банер' : ' без банера') + '. ' +
+        (kept ? 'Дані збережено: відкриттів ' + launches.count + '.' : 'Дані з тесту 1 НЕ знайдено — лічильник почався заново.'));
+      delete state.extra.updateClicked;
+    } else if (!state.results.t13) {
+      setResult('t13', 'info', 'Поточна версія ' + APP_VERSION + '. Чекаємо на 0.2.');
+    }
+    state.extra.lastVersion = APP_VERSION;
+    if (launches) state.extra.lastFirst = launches.first;
+    save();
+  }
+
+  // ---------- звіт ----------
+  function buildReport() {
+    const lines = [];
+    lines.push('Звіт смоук-тесту «Підхід» v' + APP_VERSION + ' · ' + new Date().toLocaleString('uk-UA'));
+    lines.push('iOS (зі слів користувача): ' + (state.extra.ios || 'не вказано'));
+    lines.push('Safari: ' + (safariVer || '?') + '; OS в UA: ' + (uaOs || '?') + ' (в iOS 26 заморожено, не довіряти); режим: ' + (standalone ? 'з іконки' : 'Safari'));
+    lines.push(metricsText());
+    lines.push('Результат: ' + $('score').textContent);
+    lines.push('');
+    TESTS.forEach(([id, name], i) => {
+      const r = state.results[id];
+      lines.push((i + 1) + '. ' + name + ' — ' + (r ? LABEL[r.s] : 'не перевірено'));
+      if (r && r.d) lines.push('   ' + r.d.replace(/\n/g, '\n   '));
+    });
+    lines.push('');
+    lines.push('UA: ' + ua);
+    return lines.join('\n');
+  }
+  $('btn-report').addEventListener('click', () => {
+    const text = buildReport();
+    const fb = $('report-fallback');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        $('report-status').textContent = 'Звіт скопійовано. Встав його в чат із Claude.';
+        fb.classList.add('hidden');
+      }, () => {
+        $('report-status').textContent = 'Не вдалося скопіювати автоматично. Виділи текст нижче й скопіюй вручну.';
+        fb.value = text; fb.classList.remove('hidden'); fb.focus(); fb.select();
+      });
+    } else {
+      fb.value = text; fb.classList.remove('hidden'); fb.focus(); fb.select();
+    }
+  });
+
+  // Вкладки поки що декоративні
+  document.querySelectorAll('nav.tabbar button').forEach((b) => b.addEventListener('click', () => toast('Вкладки з\'являться на Етапі 1')));
+})();
+</script>
+</body>
+</html>
