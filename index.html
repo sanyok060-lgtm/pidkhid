@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,12 +25,12 @@
     --warn: #fcd34d;
     --fail: #fca5a5;
     --card: rgba(16, 18, 24, 0.6);
-    --panel: rgba(13, 15, 20, 0.66);
+    --panel: rgba(13, 15, 20, 0.82);
     --field: rgba(255, 255, 255, 0.1);
     --kb: 0px;
   }
   html { font: -apple-system-body; -webkit-text-size-adjust: 100%; height: 100%; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; } /* без масштабування двома пальцями й подвійним тапом */
   body {
     margin: 0; height: 100%; overflow: hidden; position: fixed; inset: 0;
     font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
@@ -135,11 +135,14 @@
   }
   .chip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .chip:active { transform: scale(.95); }
-  .chip[disabled] { opacity: .4; }
+  .chip[disabled], .chip.was { opacity: .55; }
+  .chip.off { opacity: .6; }
+  .btn.small { min-height: 44px; padding: 0 14px; font-size: .9rem; }
+  .linkbtn { min-height: 44px; padding: 0 2px; border: none; background: none; color: var(--fail); font-size: .9rem; font-weight: 600; text-decoration: underline; }
   .chips.seg { flex-wrap: nowrap; }
   .chips.seg .chip { flex: 1; padding: 0 6px; }
   .field { width: 100%; min-height: 48px; border-radius: 13px; border: 1px solid rgba(255,255,255,.22);
-    background: rgba(0,0,0,.35); color: var(--text); padding: 10px 12px; font-size: 1rem; }
+    background: rgba(0,0,0,.35); color: var(--text); padding: 10px 12px; font-size: max(16px, 1rem); }
   textarea.field { min-height: 84px; resize: none; }
   .field::placeholder { color: rgba(244,246,248,.5); }
   .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .92rem; }
@@ -155,7 +158,8 @@
   .dots i.on { background: var(--accent); }
 
   /* ---------- екран тренування ---------- */
-  .ex { padding: 14px 16px; scroll-margin-top: calc(var(--hdr-h, 74px) + 10px); }
+  .ex { padding: 14px 16px; scroll-margin-top: calc(var(--hdr-h, 74px) + 38px); }
+  .ex.recent { border-color: rgba(110,231,183,.45); }
   .ex-head { display: flex; align-items: center; gap: 10px; }
   .ex-head .mark { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
     display: inline-flex; align-items: center; justify-content: center; }
@@ -178,7 +182,8 @@
   .setlist { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
   .setrow { position: relative; min-height: 46px; border-radius: 13px; background: rgba(255,255,255,.07);
     display: flex; align-items: center; gap: 10px; padding: 0 12px; font-variant-numeric: tabular-nums;
-    touch-action: pan-y; transition: transform .15s; border: none; width: 100%; text-align: left; }
+    touch-action: pan-y; transition: transform .15s; border: none; width: 100%; text-align: left;
+    scroll-margin: calc(var(--hdr-h, 74px) + 10px) 0 calc(var(--bot-h, 300px) + 14px); }
   .setrow .n { flex: none; width: 22px; color: var(--muted); font-weight: 700; font-size: .85rem; }
   .setrow .v { flex: 1; font-size: 1.12rem; font-weight: 700; }
   .setrow .r { flex: none; font-size: .86rem; color: var(--muted); }
@@ -191,10 +196,17 @@
     border-top: 1px solid var(--line); border-radius: 26px 26px 0 0;
   }
   body.kb-open #dock { padding-bottom: 10px; }
-  .timer { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 6px 4px 14px; margin: 0 0 10px;
+  button.timer.idle { width: 100%; justify-content: center; color: var(--muted); font-weight: 650; font-size: .95rem; padding: 4px 14px; }
+  button.timer.idle:active { transform: scale(.98); }
+  .notice { display: flex; align-items: center; gap: 10px; min-height: 50px; margin: 0 0 8px; padding: 3px 3px 3px 14px; border-radius: 16px;
+    background: rgba(255,255,255,.12); border: 1px solid var(--line); font-size: .92rem; }
+  .notice span { flex: 1; min-width: 0; padding: 6px 0; }
+  .notice button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 13px; border: none; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .awake { margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: rgba(252,211,77,.14); border: 1px solid rgba(252,211,77,.5); color: var(--warn); font-size: .84rem; line-height: 1.3; }
+  .timer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; padding: 4px 6px 4px 14px; margin: 0 0 10px;
     border-radius: 18px; background: rgba(255,255,255,.1); border: 1px solid var(--line); position: relative; overflow: hidden; }
   .timer .bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(200,245,60,.2); width: 0; pointer-events: none; }
-  .timer .t { position: relative; flex: 1; min-width: 0; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .timer .t { position: relative; flex: 1 0 auto; font-size: 1.9rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
   .timer .t small { display: block; font-size: .7rem; font-weight: 600; color: var(--muted); }
   .timer .btn { position: relative; flex: none; min-height: 44px; min-width: 52px; padding: 0 10px; font-size: .9rem; border-radius: 13px; white-space: nowrap; }
   .timer.over { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
@@ -203,27 +215,29 @@
   .timer.flash { animation: flash .5s ease 4; }
   @keyframes flash { 50% { opacity: .35; } }
   .dock-title { display: flex; align-items: center; gap: 8px; margin: 0 2px 8px; }
-  .dock-title .nm { flex: 1; min-width: 0; font-size: .9rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-title .nm { flex: 1; min-width: 0; font-size: 1rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { flex: none; min-width: 46px; padding: 3px 9px; border-radius: 999px; background: rgba(200,245,60,.18); color: var(--accent); font-weight: 800; font-size: .95rem; text-align: center; }
   .dock-title .nm small { color: var(--muted); font-weight: 600; margin-left: 6px; }
   .dock-title .chip { min-height: 36px; font-size: .8rem; padding: 0 10px; position: relative; }
   .dock-title .chip::after { content: ''; position: absolute; inset: -5px 0; }
   .steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .steppers.three { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .stp { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; background: rgba(255,255,255,.08);
+  .stp { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; background: rgba(255,255,255,.08);
     border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-  .stp button { height: 60px; border: none; background: none; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .stp button { height: 64px; border: none; background: none; display: flex; align-items: center; justify-content: center; padding: 0; }
   .stp button:active { background: rgba(255,255,255,.14); }
   .stp .mid { text-align: center; min-width: 0; padding: 4px 0; }
   .stp input { width: 100%; border: none; background: none; text-align: center; padding: 0; margin: 0;
-    font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; outline: none; border-radius: 8px; }
+    font-size: 2.1rem; font-weight: 800; font-variant-numeric: tabular-nums; outline: none; border-radius: 8px; line-height: 1.1; }
   .stp input:focus { background: rgba(200,245,60,.16); }
-  .stp .u { display: block; font-size: .68rem; font-weight: 600; color: var(--muted); margin-top: -2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stp input::placeholder { color: rgba(244,246,248,.4); }
+  .stp .u { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin-top: -2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .steppers.three .stp { grid-template-columns: 34px 1fr 34px; }
   .steppers.three .stp input { font-size: 1.3rem; }
-  .rir-row { display: flex; align-items: stretch; gap: 6px; margin-top: 10px; }
-  .rir-row .lab { flex: none; width: 44px; border: none; background: none; padding: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: var(--muted); gap: 2px; }
-  .rir-row .lab i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted);
+  .rir-row { display: flex; align-items: stretch; gap: 8px; margin-top: 0; }
+  .rir-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; margin-top: 6px; padding: 0 4px;
+    border: none; background: none; color: var(--muted); font-size: .78rem; font-weight: 600; text-align: left; }
+  .rir-lab i { flex: none; font-style: normal; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted);
     display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; }
   .rir { flex: 1; min-height: 56px; border-radius: 15px; border: 1px solid var(--line); background: var(--field);
     font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 0; }
@@ -231,7 +245,6 @@
   .rir:active, .okbtn:active { transform: scale(.94); }
   .okbtn { flex: none; width: 68px; min-height: 56px; border-radius: 15px; border: none; background: var(--accent); color: var(--accent-ink);
     display: inline-flex; align-items: center; justify-content: center; padding: 0; }
-  .dock-note { font-size: .78rem; color: var(--muted); margin: 8px 2px 0; text-align: center; }
 
   /* ---------- шторки, тости ---------- */
   #sheet-root { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
@@ -251,12 +264,12 @@
   .sheet-head b { flex: 1; font-size: 1.12rem; }
   #toast-root { position: fixed; left: 12px; right: 12px; z-index: 40; bottom: calc(max(var(--bot-h, 90px), var(--kb)) + 10px);
     display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-  #toast-root.top { bottom: auto; top: calc(env(safe-area-inset-top) + 14px); }
-  body.no-top-inset #toast-root.top { top: 14px; }
-  .toast { pointer-events: auto; max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px;
+  #toast-root.top { bottom: auto; top: calc(env(safe-area-inset-top) + 76px); }
+  body.no-top-inset #toast-root.top { top: 76px; }
+  .toast { pointer-events: none; max-width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px;
     background: rgba(8, 9, 12, 0.94); border: 1px solid var(--line); padding: 6px 8px 6px 16px; border-radius: 16px; font-size: .92rem; }
   .toast span { padding: 6px 8px 6px 0; }
-  .toast button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; border: none; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .toast button { pointer-events: auto; flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; border: none; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .toast.err { border-color: rgba(252,165,165,.6); }
 
   /* ---------- списки ---------- */
@@ -303,10 +316,10 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '0.3.0';
+  const APP_VERSION = '0.3.1';
   const DB_NAME = 'pidkhid';
   const SCHEMA_VERSION = 1; // версія схеми даних = версія IndexedDB
-  const LS_SETTINGS = 'pidkhid-settings', LS_TIMER = 'pidkhid-timer', LS_BACKUP = 'pidkhid-last-backup', LS_ERR = 'pidkhid-errors';
+  const LS_SETTINGS = 'pidkhid-settings', LS_TIMER = 'pidkhid-timer', LS_BACKUP = 'pidkhid-last-backup', LS_ERR = 'pidkhid-errors', LS_JOURNAL = 'pidkhid-journal';
   const HOUR = 3600000, DAY = 86400000;
 
   // ---------- дрібні утиліти ----------
@@ -332,6 +345,7 @@
       else el.appendChild(kid instanceof Node ? kid : document.createTextNode(String(kid))); // лише текст, без розмітки
     }
   }
+  const app = (el, ...kids) => { add(el, kids); return el; }; // Element.append() друкує null як слово «null», тому дітей додаємо лише так
   const ICONS = {
     check: 'M5 12.5l4.5 4.5L19 7.5',
     minus: 'M6 12h12',
@@ -420,17 +434,17 @@
     ['oh_cable_ext', 'Розгинання з-за голови на блоці', 'cable', { triceps: 1 }, 2.5, 'total', 1],
     ['dips', 'Віджимання на брусах', 'bodyweight', { triceps: 1, chest: 0.5, front_delt: 0.5 }, 2.5, 'bodyweight_plus', 1],
     ['bench_dip', 'Зворотні віджимання від лави', 'bodyweight', { triceps: 1, front_delt: 0.5 }, 2.5, 'bodyweight_plus', 1],
-    ['pullup_bw', 'Підтягування (легкі, розминкові)', 'bodyweight', { lats: 1, biceps: 0.5 }, 2.5, 'bodyweight_plus', 1],
-    ['pullup_weighted', 'Підтягування з додатковою вагою', 'bodyweight', { lats: 1, biceps: 0.5 }, 2.5, 'bodyweight_plus', 1],
-    ['lat_pulldown', 'Тяга верхнього блоку', 'cable', { lats: 1, biceps: 0.5 }, 2.5, 'total', 1],
+    ['pullup_bw', 'Підтягування (легкі, розминкові)', 'bodyweight', { lats: 1, biceps: 0.5, upper_back: 0.5 }, 2.5, 'bodyweight_plus', 1],
+    ['pullup_weighted', 'Підтягування з додатковою вагою', 'bodyweight', { lats: 1, biceps: 0.5, upper_back: 0.5 }, 2.5, 'bodyweight_plus', 1],
+    ['lat_pulldown', 'Тяга верхнього блоку', 'cable', { lats: 1, biceps: 0.5, upper_back: 0.5 }, 2.5, 'total', 1],
     ['row_bb', 'Тяга штанги в нахилі', 'barbell', { lats: 1, upper_back: 1, biceps: 0.5, rear_delt: 0.5, lower_back: 0.5 }, 2.5, 'total', 1],
     ['row_cable_seated', 'Тяга горизонтального блоку', 'cable', { lats: 1, upper_back: 1, biceps: 0.5, rear_delt: 0.5 }, 2.5, 'total', 1],
     ['rear_delt_machine', 'Зворотні розведення в тренажері (задня дельта)', 'machine', { rear_delt: 1, upper_back: 0.5 }, 2.5, 'total', 1],
-    ['pullover_db', 'Пуловер з гантеллю', 'dumbbell', { lats: 1, chest: 0.5 }, 2, 'total', 1],
+    ['pullover_db', 'Пуловер з гантеллю', 'dumbbell', { lats: 0.5, chest: 0.5 }, 2, 'total', 1],
     ['pullover_cable', 'Пуловер на блоці', 'cable', { lats: 1 }, 2.5, 'total', 1],
     ['db_curl_seated', 'Підйом гантелей на біцепс сидячи', 'dumbbell', { biceps: 1, forearms: 0.5 }, 2, 'per_hand', 2],
     ['preacher_curl', 'Біцепс на лаві Скотта', 'barbell', { biceps: 1 }, 2.5, 'total', 1],
-    ['hammer_db', '«Молотки» з гантелями', 'dumbbell', { biceps: 1, forearms: 0.5 }, 2, 'per_hand', 2],
+    ['hammer_db', '«Молотки» з гантелями', 'dumbbell', { biceps: 1, forearms: 1 }, 2, 'per_hand', 2],
     ['cable_curl', 'Згинання рук на блоці (біцепс)', 'cable', { biceps: 1 }, 2.5, 'total', 1],
     ['hyperextension', 'Гіперекстензія', 'bodyweight', { lower_back: 1, glutes: 0.5, hamstrings: 0.5 }, 2.5, 'bodyweight_plus', 1],
     ['squat_bb', 'Присідання зі штангою на плечах', 'barbell', { quads: 1, glutes: 1, lower_back: 0.5 }, 2.5, 'total', 1],
@@ -451,16 +465,16 @@
       implements: row[6], unilateral: false, measure: row[7] || 'reps', aliases: [], archived: false, mergedInto: null };
   }
   // короткі підписи для перемикача альтернатив
-  const SHORT = { bench_bb: 'Штанга', bench_smith: 'Сміт', incline_bb: 'Похила лава', db_fly: 'Гантелі', cable_crossover: 'Кросовер', pullup_weighted: 'Підтягування',
+  const SHORT = Object.assign(Object.create(null), { bench_bb: 'Штанга', bench_smith: 'Сміт', incline_bb: 'Похила лава', db_fly: 'Гантелі', cable_crossover: 'Кросовер', pullup_weighted: 'Підтягування',
     lat_pulldown: 'Верхній блок', pullover_db: 'Гантель', pullover_cable: 'Блок', bench_dip: 'Від лави', dips: 'Бруси', leg_curl_lying: 'Лежачи', leg_curl_seated: 'Сидячи',
-    crunch: 'Скручування', leg_raise_hang: 'Підйом ніг', cable_crunch: 'На блоці' };
+    crunch: 'Скручування', leg_raise_hang: 'Підйом ніг', cable_crunch: 'На блоці' });
   // орієнтовні стартові ваги для вправ, яких немає в слоті як основної (альтернативи)
-  const ALT_START = { bench_smith: 50, incline_bb: 45, cable_crossover: 10, lat_pulldown: 50, pullover_cable: 25, leg_curl_seated: 35, cable_crunch: 30 };
+  const ALT_START = Object.assign(Object.create(null), { bench_smith: 50, incline_bb: 45, cable_crossover: 10, lat_pulldown: 50, pullover_cable: 25, leg_curl_seated: 35, cable_crunch: 30 });
 
   // Програма v1 — формат слотів як у pidkhid.program.v1. Стартові ваги орієнтовні й обережні.
   const SL = (slotId, exerciseId, sets, reps, rir, restSec, startKg, extra) =>
     Object.assign({ slotId, exerciseId, role: 'main', sets, reps, rir, restSec, progression: 'double', startKg, alternatives: [] }, extra || {});
-  const WARM = (slotId) => SL(slotId, 'pullup_bw', 2, [5, 8], [4, 5], 90, 0, { role: 'warmup', progression: 'none' });
+  const WARM = (slotId) => SL(slotId, 'pullup_bw', 2, [3, 5], [4, 5], 90, 0, { role: 'warmup', progression: 'none' });
   const ABS = (slotId) => SL(slotId, 'crunch', 3, [15, 20], [1, 3], 60, 0, { role: 'abs', alternatives: ['leg_raise_hang', 'cable_crunch'] });
   const CARDIO = (slotId) => ({ slotId, exerciseId: 'treadmill_incline', role: 'cardio', sets: 1, reps: [1, 1], rir: [0, 0], restSec: 0,
     progression: 'none', startKg: null, alternatives: [], cardio: { min: 15, km: 1.5, inclinePct: 8 } });
@@ -472,28 +486,28 @@
         { id: 'A', name: 'Груди · плечі · трицепс', estMin: 85, slots: [
           WARM('A0'),
           SL('A1', 'bench_bb', 4, [8, 10], [2, 3], 150, 60, { alternatives: ['bench_smith', 'incline_bb'] }),
-          SL('A2', 'incline_db_press', 3, [10, 12], [1, 3], 120, 20),
+          SL('A2', 'incline_db_press', 3, [10, 12], [1, 3], 90, 20),
           SL('A3', 'db_fly', 3, [10, 15], [1, 2], 90, 12, { alternatives: ['cable_crossover'] }),
-          SL('A4', 'db_shoulder_press', 4, [8, 10], [1, 3], 120, 18),
+          SL('A4', 'db_shoulder_press', 4, [8, 10], [1, 3], 90, 18),
           SL('A5', 'lateral_raise', 3, [12, 15], [0, 2], 60, 7),
           SL('A6', 'front_raise', 3, [12, 15], [0, 2], 60, 7),
           SL('A7', 'pushdown_bar', 3, [10, 12], [0, 2], 75, 25),
           ABS('A8'), CARDIO('A9')
         ] },
-        { id: 'B', name: 'Спина · біцепс', estMin: 85, slots: [
-          SL('B1', 'pullup_weighted', 4, [6, 10], [1, 3], 150, 0, { alternatives: ['lat_pulldown'] }),
-          SL('B2', 'row_bb', 4, [8, 10], [1, 3], 150, 55),
-          SL('B3', 'row_cable_seated', 3, [10, 12], [1, 3], 120, 50),
+        { id: 'B', name: 'Спина · біцепс', estMin: 90, slots: [
+          SL('B1', 'pullup_weighted', 4, [6, 10], [1, 3], 120, 0, { alternatives: ['lat_pulldown'] }),
+          SL('B2', 'row_bb', 4, [8, 10], [1, 3], 120, 55),
+          SL('B3', 'row_cable_seated', 3, [10, 12], [1, 3], 90, 50),
           SL('B4', 'rear_delt_machine', 3, [12, 15], [0, 2], 60, 30),
           SL('B5', 'pullover_db', 3, [10, 15], [1, 2], 90, 20, { alternatives: ['pullover_cable'] }),
           SL('B6', 'db_curl_seated', 3, [10, 12], [0, 2], 75, 12),
           SL('B7', 'bench_dip', 3, [12, 15], [1, 2], 75, 0, { alternatives: ['dips'] }),
-          SL('B8', 'preacher_curl', 3, [10, 12], [0, 2], 75, 20),
+          SL('B8', 'preacher_curl', 3, [10, 12], [1, 2], 75, 20),
           ABS('B9'), CARDIO('B10')
         ] },
-        { id: 'C', name: 'Ноги · прес', estMin: 80, slots: [
+        { id: 'C', name: 'Ноги · прес', estMin: 85, slots: [
           WARM('C0'),
-          SL('C1', 'hyperextension', 2, [12, 15], [2, 3], 60, 0),
+          SL('C1', 'hyperextension', 2, [12, 15], [3, 4], 60, 0, { progression: 'none' }),
           SL('C2', 'squat_bb', 4, [8, 10], [2, 3], 180, 70),
           SL('C3', 'leg_press', 4, [10, 12], [1, 3], 150, 140),
           SL('C4', 'leg_extension', 3, [10, 15], [0, 2], 75, 45),
@@ -532,11 +546,12 @@
       rq.onsuccess = () => {
         const d = rq.result;
         d.onversionchange = () => { d.close(); fatal('Застосунок оновився в іншому вікні. Закрий його й відкрий знову.'); };
+        d.onclose = () => { if (db === d) db = null; }; // з'єднання обірвала система — наступна операція відкриє базу заново
         res(d);
       };
     });
   }
-  function tx(stores, mode, fn) {
+  function txOnce(stores, mode, fn) {
     return new Promise((res, rej) => {
       let t, out;
       try {
@@ -548,26 +563,58 @@
       try { out = fn(t); } catch (e) { try { t.abort(); } catch (e2) { /* ignore */ } rej(e); }
     });
   }
+  // iOS може обірвати з'єднання з базою, поки застосунок у фоні (WebKit 277615). Сторінка при цьому живе далі,
+  // тому кожну невдалу операцію повторюємо один раз на заново відкритій базі.
+  let reopening = null;
+  function reopenDb() {
+    if (!reopening) {
+      try { if (db) db.close(); } catch (e) { /* ignore */ }
+      db = null;
+      reopening = openDb().then((d) => { db = d; reopening = null; return d; }, (e) => { reopening = null; throw e; });
+    }
+    return reopening;
+  }
+  function withDb(run) {
+    return (db ? run() : reopenDb().then(run)).catch((e) => { logError('db', e); return reopenDb().then(run); });
+  }
+  const tx = (stores, mode, fn) => withDb(() => txOnce(stores, mode, fn));
   function getAll(store) {
-    return new Promise((res, rej) => {
+    return withDb(() => new Promise((res, rej) => {
       const rq = db.transaction(store, 'readonly').objectStore(store).getAll();
       rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error);
-    });
+    }));
   }
   function getMetaAll() {
-    return new Promise((res, rej) => {
+    return withDb(() => new Promise((res, rej) => {
       const out = {};
       const rq = db.transaction('meta', 'readonly').objectStore('meta').openCursor();
       rq.onsuccess = () => { const c = rq.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); };
       rq.onerror = () => rej(rq.error);
-    });
+    }));
   }
   const put = (store, val) => tx([store], 'readwrite', (t) => { t.objectStore(store).put(val); });
   const del = (store, key) => tx([store], 'readwrite', (t) => { t.objectStore(store).delete(key); });
   function setMeta(key, val) { S.meta[key] = val; return tx(['meta'], 'readwrite', (t) => { t.objectStore('meta').put(val, key); }); }
+  let lastSaveWarn = 0;
   function saveFailed(e) {
     logError('save', e);
-    toast('Не вдалося зберегти: ' + ((e && (e.message || e.name)) || 'невідома помилка') + '. Перевір вільне місце на телефоні.', { err: true, ms: 8000 });
+    if (Date.now() - lastSaveWarn < 20000) return;
+    lastSaveWarn = Date.now();
+    const full = e && e.name === 'QuotaExceededError';
+    toast(full ? 'Не вдалося зберегти: на телефоні бракує місця.' : 'Запис у базу не спрацював (' + ((e && (e.name || e.message)) || 'помилка') + '). Закрий застосунок повністю й відкрий знову.', { err: true, ms: 9000 });
+  }
+  // Тренування — найцінніше: якщо база не відповіла, тримаємо його копію в localStorage і зливаємо в базу за першої нагоди.
+  function persistSession(s) {
+    return put('sessions', s).then(() => {
+      const j = lsGet(LS_JOURNAL, null);
+      if (j && j.id === s.id) lsDel(LS_JOURNAL);
+      return true;
+    }, (e) => { lsSet(LS_JOURNAL, s); saveFailed(e); return false; });
+  }
+  async function flushJournal() { // під час запуску: повертаємо в базу те, що не встигло записатись
+    const j = lsGet(LS_JOURNAL, null);
+    if (!j) return;
+    try { await put('sessions', sanSession(j, 0)); lsDel(LS_JOURNAL); } catch (e) { logError('journal', e); }
   }
 
   // ---------- стан ----------
@@ -578,6 +625,8 @@
     tab: 'train', inWorkout: false,
     activeIdx: 0,          // індекс відкритої вправи; -1 — усе виконано
     drafts: {},            // чернетки полів вводу по індексу вправи
+    justDone: null,        // щойно виконана вправа: її картка ще розгорнута
+    notice: null,          // повідомлення в нижній панелі зі «Скасувати»
     pre: { sleep: null, energy: null, pain: '', dayId: null },
     pendingWorker: null,   // service worker, що чекає на оновлення
     persisted: null, swCache: ''
@@ -683,63 +732,131 @@
   }
 
   // ---------- підказка на сьогодні: подвійна прогресія, 5 правил ----------
+  const NO_ADD = Object.assign(Object.create(null), { bench_dip: 'Ваги на стегна не додавай — переходь на бруси (перемикач «Бруси» вище).' }); // вправи, де вагу не нарощуємо
+  const isTired = (s) => !!s.readiness && (s.readiness.sleep === 1 || s.readiness.energy === 1);
+  function slotProgression(session, e) {
+    if (e.role === 'warmup') return 'none';
+    const sl = slotOf(session, e);
+    return sl ? sl.progression : 'double';
+  }
+  // які чипи RIR підсвітити для підходу № setNo
+  function rirTarget(session, e, setNo) {
+    const r = e.target.rir;
+    if (e.role === 'warmup' || slotProgression(session, e) === 'none') return r;
+    if (exHistory(e.exerciseId, session.id).length < 2) return [3, 3];                     // нова вправа: перші 2 тренування запас 3
+    if (r[0] === 0 && setNo < e.target.sets) return [Math.min(1, r[1]), r[1]];            // до нуля — лише останній підхід
+    return r;
+  }
   function computeHint(session, e) {
     const ex = exById(e.exerciseId), t = e.target, lo = t.reps[0], hi = t.reps[1], n = t.sets, step = ex.increment || 2.5;
-    const sec = ex.measure === 'sec';
+    const sec = ex.measure === 'sec', bwEx = ex.loadType === 'bodyweight_plus';
+    const hand = ex.loadType === 'per_hand' ? ' на руку' : '';
     const hist = exHistory(ex.id, session.id);
-    const sl = slotOf(session, e);
-    const prog = sl && sl.exerciseId === e.exerciseId ? sl.progression : (e.role === 'warmup' ? 'none' : 'double');
+    const prog = slotProgression(session, e);
     const mk = (kg, a) => (sec ? { kg, sec: a } : { kg, reps: a });
+    const fill = (kg, a) => Array.from({ length: n }, () => mk(kg, a));
+    const wLabel = (kg) => (bwEx ? (kg ? '+' + fmtNum(kg) + ' кг' : 'власна вага') : fmtNum(kg) + ' кг' + hand);
+    const fresh = prog !== 'none' && hist.length < 2 ? ' Перші два тренування з вправою тримай запас 3 повтори: шукаємо вагу, а не рекорд.' : '';
+
+    // розминковий слот (легкі підтягування): запас 4+, жодної прогресії
+    if (e.role === 'warmup') {
+      let reps = lo, text = 'Легко, із запасом 4+ повтори: це розминка, а не робота.', kg = 0, lastInfo = null;
+      if (hist.length) {
+        const ws = countedSets(hist[0].e), r = ws.map(amount);
+        lastInfo = { ts: hist[0].s.startedAt, text: fmtSets(ws, ex) }; kg = ws[0].kg;
+        if (r.length > 1 && r[r.length - 1] < r[0]) {
+          reps = clamp(Math.min(...r) - 1, lo, hi);
+          text = 'Минулого разу повтори впали (' + r.join(' → ') + '): для розминки це забагато. Зроби по ' + reps + ', із запасом 4+.';
+        } else reps = clamp(r[0], lo, hi);
+      } else if (ex.id === 'pullup_bw') { // половина найкращого робочого підходу з власною вагою
+        let best = 0;
+        exHistory('pullup_weighted', session.id).forEach((x) => countedSets(x.e).forEach((y) => { if (!y.kg && y.reps > best) best = y.reps; }));
+        if (best) reps = clamp(Math.floor(best / 2), lo, hi);
+      }
+      return { kind: 'repeat', title: 'Розминка', text, plan: fill(kg, reps), last: lastInfo };
+    }
     if (!hist.length) {
       const kg = startKgFor(session, e);
-      const text = e.role === 'warmup' ? 'Легко, із запасом 4+ повтори: це розминка, а не робота.'
-        : ex.loadType === 'bodyweight_plus' ? 'Історії ще немає. Почни з власної ваги, у запасі має лишатися 2–3 повтори.'
-        : 'Історії ще немає. ' + fmtNum(kg) + ' кг — орієнтир: постав свою вагу, щоб у запасі лишалося 2–3 повтори.';
-      return { kind: 'start', title: 'Перше заняття', text, plan: Array.from({ length: n }, () => mk(kg, hi)), last: null };
+      const text = prog === 'none' ? 'Легко, із запасом 3–4 повтори. Тут вагу не нарощуємо.'
+        : bwEx ? 'Історії ще немає. Почни з власної ваги.' + fresh
+        : 'Історії ще немає. ' + fmtNum(kg) + ' кг' + hand + ' — орієнтир: постав свою вагу.' + fresh;
+      return { kind: 'start', title: 'Перше тренування', text, plan: fill(kg, lo), last: null };
     }
-    const last = hist[0], ws = countedSets(last.e), W = ws[0].kg;
-    const lastInfo = { ts: last.s.startedAt, text: fmtSets(ws, ex) };
-    const base = (i) => ws[Math.min(i, ws.length - 1)];
-    if (prog === 'none' || e.role === 'warmup') {
-      return { kind: 'repeat', title: 'Як минулого разу', text: e.role === 'warmup' ? 'Легко, із запасом 4+ повтори.' : 'Повтори минулий результат.',
-        plan: Array.from({ length: n }, (_, i) => mk(base(i).kg, clamp(amount(base(i)), lo, hi))), last: lastInfo };
+    const last = hist[0], all = countedSets(last.e), ws = all.slice(0, n); // оцінюємо перші n підходів
+    const lastInfo = { ts: last.s.startedAt, text: fmtSets(all, ex) };
+    // робоча вага — та, з якою зроблено найбільше підходів (за рівності — пізніша)
+    const byKg = new Map();
+    ws.forEach((x) => byKg.set(x.kg, (byKg.get(x.kg) || 0) + 1));
+    let W = ws[0].kg, most = 0;
+    ws.forEach((x) => { if (byKg.get(x.kg) >= most) { most = byKg.get(x.kg); W = x.kg; } });
+    const cap = (v, max) => clamp(v, 1, Math.max(max, 1));
+    if (prog === 'none') {
+      return { kind: 'repeat', title: 'Як минулого разу', text: 'Легко, із запасом 3–4 повтори. Тут вагу не нарощуємо.',
+        plan: Array.from({ length: n }, (_, i) => mk(W, clamp(amount(ws[Math.min(i, ws.length - 1)]), lo, hi))), last: lastInfo };
     }
-    const bw = ex.loadType === 'bodyweight_plus' ? (latestBodyKg() || 0) : 0;
+    const bw = bwEx ? (latestBodyKg() || 0) : 0;
+    // правило 2: крок понад 7% робочої ваги. Для вправ із власною вагою відсоток рахуємо лише від (вага тіла + додаткова).
     const load = W + bw;
-    const big = load > 0 && step / load > 0.07; // правило 2: крок понад 7% робочої ваги
-    const need = big && !sec ? hi + 2 : hi;
-    const top = ws.filter((x) => x.kg >= W);
-    if (top.length >= n && ws.length >= n && ws.every((x) => x.kg >= W && amount(x) >= need)) { // правила 1 і 2
-      if (sec) return { kind: 'up', title: 'Тримай довше', text: 'Усі підходи по ' + hi + ' с. Додай 5–10 с або ускладни варіант.', plan: Array.from({ length: n }, () => mk(W, hi + 5)), last: lastInfo };
-      const kg = round2(W + step);
-      const what = ex.loadType === 'bodyweight_plus' && W === 0 ? 'додай обтяження ' + fmtNum(step) + ' кг' : fmtNum(W) + ' → ' + fmtNum(kg) + ' кг';
-      return { kind: 'up', title: '+ крок ваги', text: 'Усі підходи дійшли до ' + need + ' повторів з повною амплітудою: ' + what + '. Нова ціль — від ' + lo + ' повторів.',
-        plan: Array.from({ length: n }, () => mk(kg, lo)), last: lastInfo };
+    const big = !sec && (bwEx ? bw > 0 && step / load > 0.07 : W > 0 && step / W > 0.07);
+    const need = big ? hi + 2 : hi;
+    if (ws.some((x) => x.kg !== W)) { // минулого разу вага «гуляла» — спершу вирівнюємо, без «+1» і «+крок»
+      const plan = Array.from({ length: n }, (_, i) => {
+        const x = ws[i];
+        return mk(W, !x || x.kg < W ? lo : cap(x.kg > W ? Math.max(lo, amount(x)) : amount(x), need));
+      });
+      return { kind: 'mixed', title: (bwEx && !W ? 'Власна вага' : wLabel(W)) + ' на всі підходи',
+        text: 'Минулого разу вага змінювалась між підходами. Візьми ' + (bwEx && !W ? 'власну вагу' : wLabel(W)) + ' на всі ' + n + ' ' + plural(n, ['підхід', 'підходи', 'підходів']) + ', ціль ' + lo + '–' + hi + ' у кожному.' + fresh,
+        plan, last: lastInfo };
     }
-    // правило 4: два заняття поспіль перший робочий підхід нижче нижньої межі, а сон і енергія не «погано»
+    const cur = Array.from({ length: n }, (_, i) => (i < ws.length ? amount(ws[i]) : null));
+    const same = cur.map((v) => mk(W, v == null ? lo : cap(v, need)));
+    const tiredToday = isTired(session);
+    if (ws.length >= n && ws.every((x) => amount(x) >= need)) { // правила 1 і 2: усі підходи дійшли до межі
+      if (tiredToday) return { kind: 'hold', title: 'Сьогодні без підвищення', text: 'Сон або енергія сьогодні «погано»: вагу не підвищуй, повтори минулі цифри із запасом.', plan: same, last: lastInfo };
+      if (sec) return { kind: 'up', title: 'Тримай довше', text: 'Усі підходи по ' + hi + ' с. Додай 5–10 с або ускладни варіант.', plan: fill(W, hi + 5), last: lastInfo };
+      if (NO_ADD[ex.id]) return { kind: 'hold', title: 'Час ускладнити', text: 'Усі підходи по ' + need + ' повторів. ' + NO_ADD[ex.id], plan: same, last: lastInfo };
+      const kg = round2(W + step);
+      const what = bwEx && W === 0 ? 'обтяження ' + fmtNum(step) + ' кг' : fmtNum(W) + ' → ' + fmtNum(kg) + ' кг' + hand;
+      return { kind: 'up', title: '+ крок ваги: ' + (bwEx && W === 0 ? '+' + fmtNum(step) + ' кг' : fmtNum(kg) + ' кг'),
+        text: 'Усі підходи по ' + need + ' повторів' + (big ? ' (це навмисно вище діапазону)' : '') + '. Якщо амплітуда була повна — додавай: ' + what + '. Нова ціль — від ' + lo + ' повторів.' + fresh,
+        plan: fill(kg, lo), last: lastInfo };
+    }
+    // правило 4: два тренування поспіль перший робочий підхід нижче нижньої межі, а сон і енергія не «погано»
+    let note = '';
     const prev = hist[1];
-    const firstLow = (x) => amount(countedSets(x.e)[0]) < lo;
-    const tired = (x) => !!x.s.readiness && (x.s.readiness.sleep === 1 || x.s.readiness.energy === 1);
-    if (!sec && prev && W > 0 && firstLow(last) && firstLow(prev) && countedSets(prev.e)[0].kg >= W && !tired(last) && !tired(prev)) {
-      let kg = Math.floor((W * 0.925) / step + 1e-9) * step;
-      if (kg >= W) kg = W - step;
-      kg = Math.max(0, round2(kg));
-      return { kind: 'down', title: '− 5–10% ваги', text: 'Два заняття поспіль перший підхід нижче ' + lo + ' повторів. Спробуй ' + fmtNum(kg) + ' кг і знову набирай повтори.',
-        plan: Array.from({ length: n }, () => mk(kg, Math.round((lo + hi) / 2))), last: lastInfo };
+    const first = (x) => countedSets(x.e)[0];
+    if (!sec && prev && amount(first(last)) < lo && amount(first(prev)) < lo && first(prev).kg >= W) {
+      if (isTired(last.s) || isTired(prev.s)) note = ' Вагу не знижую: сон або енергія були «погано».';
+      else if (big) note = ' Після великого кроку повтори нижче діапазону — це очікувано: тримай вагу й добирай повтори.';
+      else if (bwEx && W === 0) return { kind: 'down', title: 'Спробуй легший варіант', text: 'Два тренування поспіль перший підхід нижче ' + lo + ' повторів. Візьми полегшений варіант вправи (заміна — перемикачем вище) і набирай повтори там.', plan: same, last: lastInfo };
+      else if (W > 0) {
+        let kg = bwEx ? W - step : Math.round((W * 0.925) / step) * step;
+        if (kg >= W) kg = W - step;
+        kg = Math.max(0, round2(kg));
+        const pct = Math.round((1 - (kg + bw) / (W + bw)) * 100);
+        return { kind: 'down', title: 'Знизь вагу до ' + wLabel(kg), text: 'Два тренування поспіль перший підхід нижче ' + lo + ' повторів. Спробуй ' + wLabel(kg) + (pct > 0 && !bwEx ? ' (−' + pct + '%)' : '') + ' і знову набирай повтори.',
+          plan: fill(kg, Math.round((lo + hi) / 2)), last: lastInfo };
+      }
     }
     // правило 3: вага лишається, ціль — +1 повтор у найслабшому підході
-    const cur = Array.from({ length: n }, (_, i) => (i < ws.length ? amount(ws[i]) : null));
+    const title = bwEx && W === 0 ? 'Більше повторів' : wLabel(W) + ', більше повторів';
+    if (cur.some((v) => v == null)) {
+      return { kind: 'stay', title, text: 'Минулого разу було ' + ws.length + ' ' + plural(ws.length, ['підхід', 'підходи', 'підходів']) + ' з ' + n + '. Сьогодні зроби всі ' + n + ': нові — від ' + lo + ' повторів.' + note + fresh, plan: same, last: lastInfo };
+    }
     let weak = 0;
-    cur.forEach((v, i) => { if ((v == null ? -1 : v) < (cur[weak] == null ? -1 : cur[weak])) weak = i; });
-    const plan = cur.map((v, i) => {
-      const b = v == null ? lo : v;
-      return mk(W, clamp(i === weak && v != null ? b + (sec ? 5 : 1) : b, 1, Math.max(need, b)));
-    });
+    cur.forEach((v, i) => { if (v < cur[weak]) weak = i; });
+    const minRir = t.rir[0], wk = ws[weak];
+    if (tiredToday) return { kind: 'hold', title: 'Сьогодні без рекордів', text: 'Сон або енергія сьогодні «погано»: повтори минулі цифри, запас на 1 більший.', plan: same, last: lastInfo };
+    if (wk.rir != null && wk.rir < minRir) { // запас минулого разу був менший за ціль — спершу повертаємо запас, а не додаємо повтор
+      return { kind: 'hold', title: 'Ті самі цифри, більший запас', text: 'Минулого разу в ' + (weak + 1) + '-му підході запас був ' + wk.rir + ' при цілі від ' + minRir + '. Повтори ті самі цифри, але із запасом ' + minRir + '.' + note + fresh, plan: same, last: lastInfo };
+    }
+    const plan = cur.map((v, i) => mk(W, cap(i === weak ? v + (sec ? 5 : 1) : v, need)));
     let text;
     if (sec) text = 'Та сама вага. Ціль: на 5 с довше в найслабшому підході.';
-    else if (big) text = 'Крок ' + fmtNum(step) + ' кг — це +' + Math.round((step / load) * 100) + '% ваги. Спершу дійди до ' + need + ' повторів у всіх підходах, потім додавай.';
-    else text = 'Вага та сама. Ціль: +1 повтор у найслабшому підході (' + (weak + 1) + '-й: ' + (cur[weak] == null ? '—' : cur[weak]) + ' → ' + amount(plan[weak]) + ').';
-    return { kind: 'stay', title: (ex.loadType === 'bodyweight_plus' && W === 0 ? 'Більше повторів' : fmtNum(W) + ' кг, більше повторів'), text, plan, last: lastInfo };
+    else if (big) text = 'Крок ' + fmtNum(step) + ' кг — це +' + Math.round((step / load) * 100) + '% ваги. Спершу дійди до ' + need + ' повторів у всіх підходах (це навмисно вище діапазону), потім додавай.';
+    else text = (bwEx && W === 0 ? 'Ціль' : 'Вага та сама. Ціль') + ': +1 повтор у найслабшому підході (' + (weak + 1) + '-й: ' + cur[weak] + ' → ' + amount(plan[weak]) + ').';
+    if (!sec && minRir >= 2) text += ' Додавай повтор, лише якщо після нього лишається запас ' + minRir + '.';
+    return { kind: 'stay', title, text: text + note + fresh, plan, last: lastInfo };
   }
   function latestBodyKg() { return null; } // вага тіла з'явиться з вкладкою «Тіло» (Етап 3)
 
@@ -755,11 +872,11 @@
     } else {
       const hint = computeHint(S.active, e), done = countedSets(e);
       const i = done.length, p = hint.plan[Math.min(i, hint.plan.length - 1)];
-      d = { kg: p.kg, amt: amount(p), warm: false };
+      d = { kg: p.kg, amt: amount(p) };
       if (i > 0) {
         const prev = done[i - 1], pp = hint.plan[Math.min(i - 1, hint.plan.length - 1)];
-        if (prev.kg !== pp.kg) { d.kg = prev.kg; d.amt = amount(prev); } // сьогодні інша вага — тримаємось її
-        else d.amt = Math.min(d.amt, amount(prev));                    // повторів не більше, ніж у попередньому підході
+        if (prev.kg !== pp.kg) { d.kg = prev.kg; d.amt = amount(prev); }            // сьогодні інша вага — тримаємось її
+        else if (amount(prev) < amount(pp)) d.amt = Math.min(d.amt, amount(prev));  // не дотягнув до плану — далі не більше, ніж щойно зробив
       }
     }
     S.drafts[idx] = d;
@@ -795,7 +912,7 @@
     const out = [];
     s.entries.forEach((e) => {
       if (isCardio(e) || e.role === 'warmup' || isSec(e)) return;
-      const ex = exById(e.exerciseId);
+      const ex = exById(e.exerciseId), lo = e.target.reps[0], n = e.target.sets;
       const ws = e.sets.filter((x) => x.kind !== 'warmup' && x.reps > 0);
       const hist = exHistory(e.exerciseId, s.id);
       if (!ws.length || !hist.length) return;
@@ -804,12 +921,18 @@
       if (!prev.length) return;
       const prevMax = Math.max(...prev.map((x) => x.kg));
       const best = ws.reduce((a, b) => (b.kg > a.kg || (b.kg === a.kg && b.reps > a.reps) ? b : a));
-      if (best.kg > prevMax) { out.push(ex.name + ': рекорд ваги — ' + fmtSet(best, ex)); return; }
-      const weights = Array.from(new Set(ws.map((x) => x.kg))).sort((a, b) => b - a);
-      for (const w of weights) {
-        const mine = Math.max(...ws.filter((x) => x.kg === w).map((x) => x.reps));
-        const theirs = Math.max(0, ...prev.filter((x) => x.kg >= w).map((x) => x.reps));
-        if (theirs > 0 && mine > theirs) { out.push(ex.name + ': рекорд повторів — ' + fmtSet({ kg: w, reps: mine }, ex) + ' (було ' + theirs + ')'); return; }
+      // рекорд ваги — лише якщо з нею зроблено не менше нижньої межі повторів
+      if (best.kg > prevMax && best.reps >= lo) { out.push(ex.name + ': рекорд ваги — ' + fmtSet(best, ex)); return; }
+      // рекорд повторів — лише з найбільшою вагою, яка вже була
+      if (best.kg === prevMax) {
+        const theirs = Math.max(0, ...prev.filter((x) => x.kg === prevMax).map((x) => x.reps));
+        if (best.reps > theirs) { out.push(ex.name + ': рекорд повторів — ' + fmtSet(best, ex) + ' (було ' + theirs + ')'); return; }
+      }
+      // те, про що просила підказка: більше повторів сумарно з тією самою вагою
+      const was = countedSets(hist[0].e).slice(0, n), now = ws.slice(0, n);
+      if (was.length === now.length && now.every((x) => x.kg === now[0].kg) && was.every((x) => x.kg === now[0].kg)) {
+        const diff = now.reduce((a, x) => a + x.reps, 0) - was.reduce((a, x) => a + (x.reps || 0), 0);
+        if (diff > 0) out.push(ex.name + ': +' + diff + ' ' + plural(diff, ['повтор', 'повтори', 'повторів']) + ' сумарно з тією самою вагою');
       }
     });
     return out;
@@ -837,16 +960,28 @@
   }
   window.addEventListener('error', (ev) => { logError('error', ev.error || ev.message); });
   window.addEventListener('unhandledrejection', (ev) => { logError('promise', ev.reason); });
+  let booted = false, fatalMsg = null;
   function fatal(msg) {
+    fatalMsg = msg;
     const b = $('boot');
     b.textContent = '';
-    b.appendChild(h('div', null, h('p', null, msg), h('p', { class: 'small' }, 'Версія ' + APP_VERSION)));
+    b.appendChild(h('div', null, h('p', null, msg), h('p', { class: 'small' }, 'Версія ' + APP_VERSION),
+      h('div', { class: 'actions col' },
+        S.pendingWorker ? h('button', { class: 'btn primary wide', onclick: applyUpdate }, 'Оновити застосунок') : null,
+        h('button', { class: 'btn wide', onclick: () => location.reload() }, 'Спробувати ще раз'))));
     b.classList.remove('hidden');
   }
+
+  // Після зміни екрана чи відкриття шторки пів секунди не приймаємо тапи:
+  // подвійний тап не має натискати те, що щойно з'явилось під пальцем.
+  let guardUntil = 0;
+  const guardTaps = (ms) => { guardUntil = Date.now() + (ms || 450); };
+  document.addEventListener('click', (ev) => { if (Date.now() < guardUntil) { ev.stopPropagation(); ev.preventDefault(); } }, true);
 
   let sheetOnClose = null;
   function closeSheet() {
     const root = $('sheet-root');
+    if (root.firstChild) guardTaps();
     if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
     root.textContent = '';
     $('toast-root').classList.remove('top');
@@ -860,8 +995,9 @@
     body.appendChild(h('div', { class: 'sheet-head' }, h('b', null, title),
       h('button', { class: 'icon-btn', 'aria-label': 'Закрити', onclick: closeSheet }, ico('close'))));
     build(body);
-    $('sheet-root').append(h('div', { class: 'backdrop', onclick: opts.modal ? null : closeSheet }), body);
-    $('toast-root').textContent = ''; $('toast-root').classList.add('top'); // поки шторка відкрита, тости показуємо зверху
+    app($('sheet-root'), h('div', { class: 'backdrop', onclick: opts.modal ? null : closeSheet }), body);
+    $('toast-root').classList.add('top'); // поки шторка відкрита, тости показуємо зверху
+    guardTaps();
     sheetOnClose = opts.onClose || null;
     return body;
   }
@@ -870,20 +1006,13 @@
   if (window.visualViewport) {
     const vv = window.visualViewport;
     const upd = () => {
+      if (vv.scale > 1.01) return; // сторінку збільшено — це не клавіатура
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       document.documentElement.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
       document.body.classList.toggle('kb-open', kb > 80);
     };
     vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd);
   }
-  // Тап повз поле вводу ховає клавіатуру (після того, як спрацює сама кнопка).
-  document.addEventListener('click', (ev) => {
-    const a = document.activeElement;
-    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
-    if (ev.target.closest && ev.target.closest('input, textarea, label, .stp')) return;
-    a.blur();
-  });
-
   // ---------- звук таймера ----------
   // «Поверх музики» = transient, «Навіть у беззвучному» = playback (ставить музику на паузу). Перевірено на Етапі 0.
   const Sound = {
@@ -944,9 +1073,9 @@
     adjust(delta) {
       if (!this.t) return;
       const left = this.left();
-      if (left <= 0 && delta > 0) { this.start(delta, this.t.label); return; }
-      if (left + delta <= 0) { this.stop(); return; } // «−30», коли лишилось менше 30 с = завершити відпочинок
-      this.t.dur = Math.round(this.t.dur + delta); this.t.fired = false;
+      if (left <= 0) { if (delta > 0) this.start(delta, this.t.label); else this.stop(); return; }
+      const elapsed = this.t.dur - left;
+      this.t.dur = Math.max(Math.ceil(elapsed + 5), Math.round(this.t.dur + delta)); this.t.fired = false; // «−30» не опускає нижче 5 с
       lsSet(LS_TIMER, this.t);
       Sound.schedule(this.left());
       this.loop(); renderTimer();
@@ -954,6 +1083,19 @@
     stop() {
       this.t = null; lsDel(LS_TIMER); clearInterval(this.tick); this.tick = null;
       Sound.cancel(); Sound.idle(300); renderTimer();
+    },
+    skip() { // «Досить»: зупиняємо, але 5 с даємо повернути
+      const t = this.t;
+      if (!t) return;
+      const running = this.left() > 0;
+      this.stop();
+      if (running) dockNotice('Відпочинок пропущено', () => this.restore(t));
+    },
+    restore(t) {
+      this.t = t; lsSet(LS_TIMER, t);
+      const l = this.left();
+      if (l > 0) Sound.schedule(l);
+      this.loop(); renderTimer();
     },
     loop() {
       clearInterval(this.tick); this.tick = null;
@@ -976,58 +1118,59 @@
       if (S.active && this.t.sid !== S.active.id) { this.stop(); return; }
       if (!S.active) { this.stop(); return; }
       const left = this.left();
-      if (left > 0 && Sound.ctx) Sound.schedule(left);
+      if (left > 0 && Sound.ctx) Sound.schedule(left); else Sound.cancel(); // час вийшов у фоні — запізнілий сигнал не потрібен
       this.loop(); this.frame();
     }
   };
 
-  // ---------- екран не гасне: Wake Lock, а якщо його немає або відмовлено — беззвучне відео ----------
+  // ---------- екран не гасне: Wake Lock; запасний спосіб — беззвучне відео ----------
+  // WebKit дає Wake Lock лише одразу після дотику (або якщо сторінка вже отримувала його з дотиком),
+  // тому запит повторюється з кожним дотиком, доки не спрацює. Запасне відео екран у WebKit, найімовірніше,
+  // не тримає (потрібні звукова доріжка і звук), тож успіхом вважаємо тільки справжній Wake Lock.
   const Awake = {
-    want: false, wl: null, vid: null, mode: 'off', busy: false, armed: false,
-    on() { this.want = true; this.acquire(); },
+    want: false, wl: null, vid: null, mode: 'off', busy: false, lastTouch: Date.now(),
+    on() { this.want = true; this.lastTouch = Date.now(); this.acquire(); },
     off() {
       this.want = false; this.mode = 'off';
       if (this.wl) { try { this.wl.release(); } catch (e) { /* ignore */ } this.wl = null; }
       if (this.vid) { try { this.vid.pause(); } catch (e) { /* ignore */ } }
+      renderAwakeNote();
+    },
+    playVideo() {
+      if (!this.vid) {
+        const v = document.createElement('video');
+        v.src = 'media/keepawake.mp4'; v.muted = true;
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+        v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:2';
+        v.addEventListener('ended', () => { if (this.want && this.mode !== 'wakelock') { try { v.currentTime = 0; const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } } }); // без loop: WebKit не тримає екран для зациклених відео
+        document.body.appendChild(v); this.vid = v;
+      }
+      const p = this.vid.play() || Promise.resolve();
+      return Promise.race([p, new Promise((res, rej) => setTimeout(() => rej(new Error('timeout')), 3000))]);
     },
     async acquire() {
       if (!this.want || this.busy || document.visibilityState !== 'visible') return;
+      if (this.mode === 'wakelock' && this.wl && !this.wl.released) return;
       this.busy = true;
       try {
-        if ('wakeLock' in navigator) {
+        const hasApi = 'wakeLock' in navigator;
+        if (hasApi) {
           try {
-            if (!this.wl || this.wl.released) {
-              const wl = await navigator.wakeLock.request('screen');
-              this.wl = wl;
-              wl.addEventListener('release', () => {
-                if (this.wl === wl) this.wl = null;
-                if (this.want && document.visibilityState === 'visible') setTimeout(() => this.acquire(), 800);
-              });
-            }
+            const wl = await navigator.wakeLock.request('screen');
+            this.wl = wl;
+            wl.addEventListener('release', () => {
+              if (this.wl !== wl) return;
+              this.wl = null; if (this.mode === 'wakelock') this.mode = 'none';
+              if (this.want && document.visibilityState === 'visible') setTimeout(() => this.acquire(), 800);
+            });
             if (!this.want) { this.off(); return; }
             this.mode = 'wakelock';
             if (this.vid) { try { this.vid.pause(); } catch (e) { /* ignore */ } }
             return;
-          } catch (e) { /* NotAllowedError: наприклад, Режим енергозбереження */ }
+          } catch (e) { this.mode = 'none'; } // немає дотику або Режим енергозбереження — попереджаємо й пробуємо знову з наступним дотиком
         }
-        try {
-          if (!this.vid) {
-            const v = document.createElement('video');
-            v.src = 'media/keepawake.mp4'; v.muted = true; v.loop = true;
-            v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-            v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:2';
-            document.body.appendChild(v); this.vid = v;
-          }
-          await this.vid.play();
-          if (!this.want) { this.off(); return; }
-          this.mode = 'video';
-        } catch (e) {
-          this.mode = 'none'; // спробуємо ще раз за першим тапом: відео інколи запускається лише за дією користувача
-          if (!this.armed) {
-            this.armed = true;
-            document.addEventListener('pointerdown', () => { this.armed = false; if (this.want && this.mode === 'none') this.acquire(); }, { once: true, capture: true });
-          }
-        }
+        try { await this.playVideo(); if (!hasApi && this.want) this.mode = 'video'; } catch (e) { if (!hasApi) this.mode = 'none'; }
+        if (!this.want) this.off();
       } finally {
         this.busy = false;
         renderAwakeNote();
@@ -1040,17 +1183,31 @@
       Awake.acquire();
       Timer.resume();
       checkStale();
-      if (swReg) swReg.update().catch(() => {});
+      if (S.active && lsGet(LS_JOURNAL, null)) persistSession(S.active); // база могла ожити — доносимо незаписане
+      if (swReg && !S.active) swReg.update().catch(() => {});           // посеред тренування оновлення навіть не шукаємо
       if (S.inWorkout) renderElapsed();
     } else {
       clearInterval(Timer.tick); Timer.tick = null;
       flushNote();
     }
   });
-  // Якщо після згортання iOS перервала аудіо, перший же тап його відновить і заново запланує сигнал.
-  document.addEventListener('pointerdown', () => {
-    if (Timer.running() && (!Sound.ctx || Sound.ctx.state !== 'running')) Sound.schedule(Timer.left());
-  }, true);
+  // Дотик: саме pointerup/click дають сторінці право на Wake Lock і звук (pointerdown — ні).
+  const onTouch = () => {
+    Awake.lastTouch = Date.now();
+    if (S.active && S.inWorkout && !Awake.want) Awake.on();            // після довгої паузи екран знову тримаємо
+    else if (Awake.want && Awake.mode !== 'wakelock') Awake.acquire();
+    if (Timer.running() && (!Sound.ctx || Sound.ctx.state !== 'running')) Sound.schedule(Timer.left()); // після згортання чи перезапуску сигнал плануємо заново
+  };
+  document.addEventListener('pointerup', onTouch, true);
+  document.addEventListener('click', onTouch, true);
+  // Тап повз поле вводу (не в нижній панелі й не в шторці) ховає клавіатуру.
+  document.addEventListener('pointerup', (ev) => {
+    const a = document.activeElement;
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+    if (ev.target.closest && ev.target.closest('#dock, .sheet, #onb, input, textarea, label')) return;
+    a.blur();
+  });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typing()) window.scrollTo(0, 0); }, 60)); // iOS інколи лишає сторінку зсунутою після клавіатури
 
   // ---------- service worker: оновлення лише через банер і ніколи посеред тренування ----------
   let swReg = null, reloading = false, updateRequested = false;
@@ -1061,7 +1218,7 @@
   }
   function initSW() {
     if (!('serviceWorker' in navigator)) return;
-    const offer = (w) => { S.pendingWorker = w; if (!S.active) softRender(); };
+    const offer = (w) => { S.pendingWorker = w; if (fatalMsg) fatal(fatalMsg); else if (booted && !S.active) softRender(); };
     const track = (w) => {
       if (!w) return;
       const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); };
@@ -1131,15 +1288,14 @@
     const hdr = $('hdr');
     hdr.textContent = '';
     if (S.inWorkout) {
-      const s = S.active;
-      hdr.append(
+      app(hdr, 
         h('button', { class: 'icon-btn', 'aria-label': 'До головного екрана', onclick: () => { S.inWorkout = false; render(); } }, ico('back')),
-        h('div', { class: 'hdr-title' }, h('b', { id: 'elapsed', class: 'num' }), h('small', null, s.dayName)),
+        h('div', { class: 'hdr-title' }, h('b', { id: 'elapsed', class: 'num' })),
         h('button', { class: 'btn', onclick: openFinish }, 'Завершити'));
       renderElapsed();
     } else {
       const sub = { train: 'Тренування', progress: 'Прогрес', body: 'Тіло', program: 'Програма' }[S.tab];
-      hdr.append(
+      app(hdr, 
         h('div', { class: 'hdr-title' }, h('b', null, 'Підхід'), h('small', null, sub)),
         h('button', { class: 'icon-btn', 'aria-label': 'Налаштування', onclick: openSettings }, ico('gear')));
     }
@@ -1185,14 +1341,14 @@
       const pain = h('input', { class: 'field', type: 'text', maxlength: '120', placeholder: 'Що болить? (необов’язково)', value: S.pre.pain, autocomplete: 'off', enterkeyhint: 'done',
         oninput: (ev) => { S.pre.pain = ev.target.value; }, onkeydown: (ev) => { if (ev.key === 'Enter') ev.target.blur(); } });
       const dayPick = h('div', { class: 'chips seg', id: 'day-pick' }, p.rotation.map((id) =>
-        h('button', { class: 'chip' + (id === dayId ? ' on' : ''), onclick: () => { S.pre.dayId = id; render(); } }, 'День ' + id + (id === queued ? ' •' : ''))));
+        h('button', { class: 'chip' + (id === dayId ? ' on' : ''), onclick: () => { S.pre.dayId = id; render(); } }, 'День ' + id)));
       sc.appendChild(h('section', { class: 'card' },
         h('p', { class: 'eyebrow' }, dayId === queued ? 'Наступне за чергою' : 'Обрано вручну'),
         h('p', { class: 'big-title' }, 'День ' + day.id),
         h('p', null, day.name),
         h('p', { class: 'small muted' }, day.slots.length + ' ' + plural(day.slots.length, ['вправа', 'вправи', 'вправ']) + ' · близько ' + day.estMin + ' хв'),
         h('p', { class: 'small muted', id: 'week-count' }, dots, '  ' + wc + ' з ' + goal + ' цього тижня'),
-        h('p', { class: 'sect', style: 'margin-left:0' }, 'Інший день'), dayPick,
+        h('p', { class: 'sect', style: 'margin-left:0' }, 'День (за чергою — ' + queued + ')'), dayPick,
         h('p', { class: 'sect', style: 'margin-left:0' }, 'Сон (необов’язково)'), seg3('sleep'),
         h('p', { class: 'sect', style: 'margin-left:0' }, 'Енергія (необов’язково)'), seg3('energy'),
         h('div', { style: 'margin-top:10px' }, pain),
@@ -1205,6 +1361,13 @@
           h('p', { class: 'small muted' }, (last ? 'Остання копія: ' + fmtDay(last) + '.' : 'Копії ще не було.') + ' Дані живуть лише на цьому телефоні.'),
           h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: shareBackup }, 'Зберегти копію у «Файли»'))));
       }
+    }
+    if (S.meta.trash) {
+      const tr = S.meta.trash, tst = sessionStats(tr);
+      sc.appendChild(h('section', { class: 'card alert' },
+        h('h2', null, 'Тренування видалено'),
+        h('p', { class: 'small muted' }, 'День ' + tr.dayId + ' · ' + fmtDay(tr.startedAt) + ' · ' + tst.sets + ' ' + plural(tst.sets, ['підхід', 'підходи', 'підходів']) + '. Лежить тут до старту наступного тренування.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', id: 'btn-untrash', onclick: restoreTrash }, 'Повернути'))));
     }
     const recent = finished().slice(0, 3);
     if (recent.length) {
@@ -1223,7 +1386,7 @@
   }
 
   // ---------- старт, продовження, запис ----------
-  function firstIncomplete() { const i = S.active.entries.findIndex((e) => !entryDone(e)); return i; }
+  function firstIncomplete() { return S.active.entries.findIndex((e) => !entryDone(e)); }
   function nextIncomplete(idx) {
     const es = S.active.entries;
     for (let j = idx + 1; j < es.length; j++) if (!entryDone(es[j])) return j;
@@ -1234,6 +1397,7 @@
     S.inWorkout = true;
     if (S.activeIdx >= S.active.entries.length || (S.activeIdx >= 0 && entryDone(S.active.entries[S.activeIdx]))) S.activeIdx = firstIncomplete();
     Awake.on();
+    guardTaps();
     render();
     scrollToEntry(S.activeIdx);
   }
@@ -1251,18 +1415,48 @@
       })),
       note: ''
     };
-    S.sessions.unshift(s); S.active = s; S.drafts = {}; S.activeIdx = 0;
+    S.sessions.unshift(s); S.active = s; S.drafts = {}; S.activeIdx = 0; S.justDone = null; S.notice = null;
     S.pre = { sleep: null, energy: null, pain: '', dayId: null };
-    put('sessions', s).catch(saveFailed);
+    const hadTrash = !!S.meta.trash; delete S.meta.trash; // кошик живе до старту наступного тренування
+    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').put(s); if (hadTrash) t.objectStore('meta').delete('trash'); }).catch(saveFailed);
     Sound.ensure(); Sound.idle(400); // розблоковуємо звук першим тапом
     enterWorkout();
   }
-  const saveActive = () => put('sessions', S.active).catch(saveFailed);
+  const saveActive = () => persistSession(S.active);
   function scrollToEntry(i) {
     const el = $('ex-' + i);
     if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
-  function selectEntry(i) { S.activeIdx = i; render(); scrollToEntry(i); }
+  function revealLastSet() { // щойно записаний підхід має бути видно над нижньою панеллю
+    const rows = document.querySelectorAll('.ex.active .setrow');
+    if (rows.length) rows[rows.length - 1].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  // коротке повідомлення в нижній панелі; «Скасувати» живе 5 с і нічого не закриває
+  let noticeTimer = null;
+  function dockNotice(msg, undo) {
+    if (!S.inWorkout) { toast(msg, undo ? { undo } : null); return; }
+    S.notice = { msg, undo: undo || null };
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { S.notice = null; renderNotice(); }, undo ? 5000 : 2600);
+    renderNotice();
+  }
+  function renderNotice() {
+    const box = $('notice-box');
+    if (!box) return;
+    box.textContent = '';
+    const n = S.notice;
+    if (n) box.appendChild(h('div', { class: 'notice', role: 'status' }, h('span', null, n.msg),
+      n.undo ? h('button', { onclick: () => { S.notice = null; clearTimeout(noticeTimer); renderNotice(); n.undo(); } }, 'Скасувати') : null));
+    watchSizes.set();
+  }
+  function selectEntry(i) {
+    const prev = S.activeIdx;
+    if (i === prev) return;
+    S.activeIdx = i; S.justDone = null;
+    render(); scrollToEntry(i);
+    // зміна активної вправи міняє, куди пише нижня панель, — кажемо про це вголос і даємо повернутись
+    dockNotice('Активна: ' + exById(S.active.entries[i].exerciseId).name, prev >= 0 && S.active.entries[prev] ? () => { S.activeIdx = prev; render(); scrollToEntry(prev); } : null);
+  }
   function restAfter(e, idx) {
     if (e.group && S.active.entries.some((x, j) => j > idx && x.group === e.group && !entryDone(x))) return 0; // усередині суперсету без відпочинку
     return e.target.restSec || 0;
@@ -1271,21 +1465,24 @@
     const s = S.active, e = s.entries[idx], ex = exById(e.exerciseId);
     e.sets.push(set); e.skipped = false; delete S.drafts[idx];
     saveActive(); // кожен підхід одразу йде в IndexedDB
-    const rest = opts.timer ? restAfter(e, idx) : 0;
-    if (rest > 0) Timer.start(rest, ex.name);
+    const cnt = countedSets(e).length;
     let moved = false;
-    if (opts.advance && countedSets(e).length === e.target.sets) { S.activeIdx = nextIncomplete(idx); moved = true; }
+    if (opts.advance && cnt === e.target.sets) { S.activeIdx = nextIncomplete(idx); S.justDone = idx; moved = true; }
+    else if (S.justDone !== idx) S.justDone = null; // перший підхід нової вправи — попередня картка згортається
+    const strengthLeft = s.entries.some((x) => !entryDone(x) && !isCardio(x));
+    const rest = opts.timer && strengthLeft ? restAfter(e, idx) : 0; // після останнього силового підходу таймер не потрібен
+    const before = Timer.t ? Object.assign({}, Timer.t) : null;
+    if (rest > 0) Timer.start(rest, ex.name);
     render();
-    if (moved && S.activeIdx >= 0) scrollToEntry(S.activeIdx);
-    toast('Записано: ' + fmtSet(set, ex) + (set.rir != null ? ' · RIR ' + (set.rir >= 4 ? '4+' : set.rir) : '') + (set.kind === 'warmup' ? ' · розминковий' : ''), {
-      undo: () => {
-        const k = e.sets.indexOf(set);
-        if (k < 0 || S.active !== s) return;
-        e.sets.splice(k, 1); delete S.drafts[idx]; S.activeIdx = idx;
-        if (rest > 0) Timer.stop();
-        saveActive(); render();
-      }
+    dockNotice('Записано: ' + fmtSet(set, ex).replace('×', ' × ') + (set.rir != null ? ' · RIR ' + (set.rir >= 4 ? '4+' : set.rir) : '')
+      + (set.kind === 'warmup' && e.role !== 'warmup' ? ' · розминковий' : moved ? ' · ' + cnt + '/' + e.target.sets + ' ✓' : ''), () => {
+      const k = e.sets.indexOf(set);
+      if (k < 0 || S.active !== s) return;
+      e.sets.splice(k, 1); delete S.drafts[idx]; S.activeIdx = idx; S.justDone = null;
+      if (rest > 0) { if (before) Timer.restore(before); else Timer.stop(); }
+      saveActive(); render(); scrollToEntry(idx);
     });
+    if (moved && S.activeIdx >= 0) scrollToEntry(S.activeIdx); else revealLastSet();
   }
   let dockRead = null; // читає значення з полів нижньої панелі
   let lastLogAt = 0;
@@ -1299,10 +1496,10 @@
     if (!e || !dockRead || tooFast()) return;
     const d = dockRead();
     if (!(d.amt > 0)) { toast(isSec(e) ? 'Вкажи час у секундах' : 'Вкажи кількість повторів'); return; }
-    const set = { kg: d.kg, rir: rir, kind: e.role === 'warmup' || d.warm ? 'warmup' : 'work', ts: Date.now() };
+    const set = { kg: d.kg, rir: rir, kind: e.role === 'warmup' ? 'warmup' : 'work', ts: Date.now() };
     if (isSec(e)) set.sec = d.amt; else set.reps = d.amt;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    pushSet(idx, set, { timer: !d.warm, advance: true });
+    pushSet(idx, set, { timer: true, advance: true });
   }
   function logCardio() {
     const idx = S.activeIdx, s = S.active, e = s.entries[idx];
@@ -1310,17 +1507,16 @@
     const d = dockRead(), before = e.cardio;
     e.cardio = { min: d.min, km: d.km, inclinePct: d.inclinePct }; e.skipped = false; delete S.drafts[idx];
     saveActive();
-    S.activeIdx = nextIncomplete(idx);
+    S.activeIdx = nextIncomplete(idx); S.justDone = null;
     render();
-    toast('Кардіо записано: ' + fmtNum(d.min) + ' хв · ' + fmtNum(d.km) + ' км', { undo: () => { if (S.active !== s) return; e.cardio = before; S.activeIdx = idx; saveActive(); render(); } });
+    dockNotice('Кардіо записано: ' + fmtNum(d.min) + ' хв · ' + fmtNum(d.km) + ' км', () => { if (S.active !== s) return; e.cardio = before; S.activeIdx = idx; saveActive(); render(); scrollToEntry(idx); });
   }
 
   // ---------- екран тренування ----------
   function renderWorkout(sc) {
     const s = S.active;
-    sc.appendChild(h('section', { class: 'card alert' + (Awake.want && Awake.mode === 'none' ? '' : ' hidden'), id: 'awake-note' },
-      h('p', { class: 'small', style: 'margin:0' }, 'Екран може згаснути. Вимкни Режим енергозбереження (жовта батарейка) і торкнись екрана — тоді сигнал таймера не пропаде.')));
-    const ladderIdx = s.entries.findIndex((e) => e.role === 'main' && !e.extra && !e.skipped && exById(e.exerciseId).loadType !== 'bodyweight_plus' && exById(e.exerciseId).measure === 'reps');
+    // розминкова драбинка — перед першою вправою з прогресією (гіперекстензія й легкі підтягування не рахуються)
+    const ladderIdx = s.entries.findIndex((e) => e.role === 'main' && !e.extra && !e.skipped && slotProgression(s, e) !== 'none');
     let lastRole = null;
     s.entries.forEach((e, i) => {
       const role = e.extra ? 'extra' : e.role;
@@ -1331,17 +1527,45 @@
       h('button', { class: 'btn wide', onclick: openPicker }, ico('plus', 18), 'Додати вправу'),
       h('button', { class: 'btn wide', onclick: openFinish }, 'Завершити тренування')));
   }
-  function renderAwakeNote() { const n = $('awake-note'); if (n) n.classList.toggle('hidden', !(Awake.want && Awake.mode === 'none')); }
+  function renderAwakeNote() {
+    const box = $('awake-box');
+    if (!box) return;
+    box.textContent = '';
+    if (Awake.want && (Awake.mode === 'none' || Awake.mode === 'video')) box.appendChild(h('p', { class: 'awake' }, 'Екран може згаснути — торкнись екрана. Не зникло? Вимкни Режим енергозбереження.'));
+    watchSizes.set();
+  }
+  function setRows(s, e, i, ex, after) {
+    const list = h('div', { class: 'setlist' });
+    let n = 0;
+    e.sets.forEach((x, k) => {
+      const warm = x.kind === 'warmup' && e.role !== 'warmup';
+      if (!warm) n++;
+      const row = h('button', { class: 'setrow' + (warm ? ' warm' : ''), onclick: () => { if (row.wasSwiped && row.wasSwiped()) return; openSetEditor(s, i, k, after); } },
+        h('span', { class: 'n' }, warm ? 'р' : String(n)),
+        h('span', { class: 'v' }, fmtSet(x, ex).replace('×', ' × ')),
+        h('span', { class: 'r' }, (warm ? 'розминковий' : x.rir != null ? 'RIR ' + (x.rir >= 4 ? '4+' : x.rir) : 'без RIR')));
+      swipeToDelete(row, () => removeSet(s, i, k, after));
+      list.appendChild(row);
+    });
+    return list;
+  }
   function entryCard(s, e, i, withLadder) {
     const ex = exById(e.exerciseId), active = i === S.activeIdx, done = entryDone(e), cardio = isCardio(e);
+    const recent = !active && i === S.justDone; // щойно виконана вправа лишається розгорнутою, щоб легко виправити останній підхід
     const cnt = countedSets(e).length;
-    const card = h('section', { class: 'card ex' + (active ? ' active' : ' tap') + (done ? ' done' : '') + (e.skipped ? ' skipped' : ''), id: 'ex-' + i });
+    const card = h('section', { class: 'card ex' + (active ? ' active' : recent ? ' recent' : ' tap') + (done ? ' done' : '') + (e.skipped ? ' skipped' : ''), id: 'ex-' + i });
     const head = h('div', { class: 'ex-head' },
       h('span', { class: 'mark' }, done && !e.skipped ? ico('check', 16) : null),
       h('span', { class: 'ex-name' }, ex.name),
       cardio ? null : h('span', { class: 'ex-count' }, cnt + '/' + e.target.sets),
       active ? h('button', { class: 'icon-btn', 'aria-label': 'Дії з вправою', onclick: () => openEntryMenu(i) }, ico('more')) : null);
     card.appendChild(head);
+    if (recent) {
+      head.setAttribute('role', 'button');
+      head.addEventListener('click', () => selectEntry(i));
+      if (e.sets.length) card.appendChild(setRows(s, e, i, ex, render));
+      return card;
+    }
     if (!active) {
       card.setAttribute('role', 'button');
       card.addEventListener('click', () => selectEntry(i));
@@ -1354,11 +1578,14 @@
     const sl = slotOf(s, e);
     const alts = sl && sl.alternatives && sl.alternatives.length ? [sl.exerciseId].concat(sl.alternatives) : [];
     if (alts.length) {
-      const locked = e.sets.length > 0;
       const short = alts.every((id) => SHORT[id]);
       body.appendChild(h('div', { class: 'chips' + (short ? ' seg' : ''), style: 'margin-bottom:10px' }, alts.map((id) =>
-        h('button', { class: 'chip' + (id === e.exerciseId ? ' on' : ''), disabled: locked && id !== e.exerciseId, 'aria-label': exById(id).name,
-          onclick: () => { if (id === e.exerciseId || e.sets.length) return; e.exerciseId = id; delete S.drafts[i]; saveActive(); render(); } }, short ? SHORT[id] : exById(id).name))));
+        h('button', { class: 'chip' + (id === e.exerciseId ? ' on' : e.sets.length ? ' off' : ''), 'aria-label': exById(id).name,
+          onclick: () => {
+            if (id === e.exerciseId) return;
+            if (e.sets.length) { dockNotice('Щоб змінити варіант, спершу видали записані підходи.'); return; }
+            e.exerciseId = id; delete S.drafts[i]; saveActive(); render();
+          } }, short ? SHORT[id] : exById(id).name))));
     }
     if (cardio) {
       body.appendChild(h('p', { class: 'ex-last' }, e.cardio ? 'Записано: ' + fmtNum(e.cardio.min) + ' хв · ' + fmtNum(e.cardio.km) + ' км · нахил ' + fmtNum(e.cardio.inclinePct) + '%' : 'Легке кардіо наприкінці. Запиши хвилини, кілометри й нахил.'));
@@ -1366,32 +1593,29 @@
       return card;
     }
     const hint = computeHint(s, e), t = e.target;
-    body.appendChild(h('p', { class: 'ex-target' }, 'Ціль: ' + fmtTarget(e) + ' · RIR ' + fmtRir(t.rir) + (t.restSec ? ' · відпочинок ' + fmtClock(t.restSec) : '')));
+    const rirText = e.role !== 'warmup' && t.rir[0] === 0 && t.rir[1] >= 1 ? (t.rir[1] > 1 ? '1–' + t.rir[1] : '1') + ' (останній підхід — до 0)' : fmtRir(t.rir);
+    body.appendChild(h('p', { class: 'ex-target' }, 'Ціль: ' + fmtTarget(e) + ' · RIR ' + rirText));
+    if (t.rir[0] >= 2 && ex.equipment === 'barbell' && e.role === 'main') body.appendChild(h('p', { class: 'ex-last' }, 'Без страхувальника: став упори, запас ≥ ' + t.rir[0] + '.'));
     if (hint.last) body.appendChild(h('p', { class: 'ex-last' }, 'Минулого разу (' + fmtDay(hint.last.ts) + '): ' + hint.last.text));
-    body.appendChild(h('p', { class: 'hint' + (hint.kind === 'down' ? ' down' : '') }, h('b', null, hint.title + '. '), hint.text));
+    // до першого підходу підказка повна, далі — лише заголовок, щоб було видно записані підходи
+    body.appendChild(h('p', { class: 'hint' + (hint.kind === 'down' ? ' down' : '') }, h('b', null, hint.title + (cnt ? '' : '. ')), cnt ? null : hint.text));
     if (withLadder && !cnt) {
-      const rows = warmupLadder(e).filter((r) => !e.sets.some((x) => x.kind === 'warmup' && x.kg === r.kg && x.reps === r.reps));
-      if (rows.length) body.appendChild(h('div', { class: 'ladder' },
-        h('p', { class: 'small muted', style: 'margin:0 0 6px' }, 'Розминкові підходи (тап — записати, в обсяг не йдуть):'),
-        h('div', { class: 'chips' }, rows.map((r) => h('button', { class: 'chip num',
-          onclick: () => { if (!tooFast()) pushSet(i, { kg: r.kg, reps: r.reps, rir: null, kind: 'warmup', ts: Date.now() }, { timer: false, advance: false }); } }, fmtNum(r.kg) + ' × ' + r.reps)))));
+      const rows = warmupLadder(e);
+      if (rows.length) {
+        body.appendChild(h('div', { class: 'ladder' },
+          h('p', { class: 'small muted', style: 'margin:0 0 6px' }, 'Розминкові підходи (натисни, щоб записати; в обсяг не йдуть):'),
+          h('div', { class: 'chips' }, rows.map((r) => {
+            const was = e.sets.some((x) => x.kind === 'warmup' && x.kg === r.kg && x.reps === r.reps);
+            return h('button', { class: 'chip num' + (was ? ' was' : ''), disabled: was,
+              onclick: () => { if (!tooFast()) pushSet(i, { kg: r.kg, reps: r.reps, rir: null, kind: 'warmup', ts: Date.now() }, { timer: false, advance: false }); } }, (was ? '✓ ' : '') + fmtNum(r.kg) + ' × ' + r.reps);
+          }))));
+      } else if (ex.loadType === 'bodyweight_plus' && !e.sets.length) {
+        body.appendChild(h('p', { class: 'ex-last' }, 'Розминка перед першим підходом: 2 легкі підходи по 2–3 повтори або той самий рух із легкою вагою × 8.'));
+      }
     }
-    if (e.sets.length) {
-      const list = h('div', { class: 'setlist' });
-      let n = 0;
-      e.sets.forEach((x, k) => {
-        const warm = x.kind === 'warmup' && e.role !== 'warmup';
-        if (!warm) n++;
-        const row = h('button', { class: 'setrow' + (warm ? ' warm' : ''), onclick: () => { if (row.wasSwiped && row.wasSwiped()) return; openSetEditor(s, i, k, render); } },
-          h('span', { class: 'n' }, warm ? 'р' : String(n)),
-          h('span', { class: 'v' }, fmtSet(x, ex).replace('×', ' × ')),
-          h('span', { class: 'r' }, (warm ? 'розминковий' : x.rir != null ? 'RIR ' + (x.rir >= 4 ? '4+' : x.rir) : 'без RIR')));
-        swipeToDelete(row, () => removeSet(s, i, k, render));
-        list.appendChild(row);
-      });
-      body.appendChild(list);
-      body.appendChild(h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Тап по підходу — змінити, свайп ліворуч — видалити.'));
-    }
+    if (e.sets.length) body.appendChild(setRows(s, e, i, ex, render));
+    if (e.sets.length && !finished().length) body.appendChild(h('p', { class: 'small muted', style: 'margin:8px 0 0' }, 'Натисни підхід, щоб змінити; проведи ліворуч, щоб видалити.'));
+    if (e.role !== 'warmup') body.appendChild(h('div', { class: 'actions' }, h('button', { class: 'btn small', onclick: () => openWarmupSheet(i) }, ico('plus', 16), 'Розминковий підхід')));
     card.appendChild(body);
     return card;
   }
@@ -1400,8 +1624,8 @@
     if (!x) return;
     e.sets.splice(si, 1);
     if (s === S.active) delete S.drafts[ei];
-    put('sessions', s).catch(saveFailed); after();
-    toast('Підхід видалено', { undo: () => { e.sets.splice(Math.min(si, e.sets.length), 0, x); if (s === S.active) delete S.drafts[ei]; put('sessions', s).catch(saveFailed); after(); } });
+    persistSession(s); after();
+    dockNotice('Підхід видалено', () => { e.sets.splice(Math.min(si, e.sets.length), 0, x); if (s === S.active) delete S.drafts[ei]; persistSession(s); after(); });
   }
   function swipeToDelete(row, onDelete) {
     let x0 = null, y0 = 0, dx = 0, swiped = false;
@@ -1411,16 +1635,32 @@
       dx = ev.clientX - x0;
       if (Math.abs(dx) < 12 || Math.abs(ev.clientY - y0) > 24) return;
       swiped = true; row.classList.add('swiping');
-      row.style.transform = 'translateX(' + Math.min(0, dx) + 'px)'; row.style.opacity = String(clamp(1 + dx / 220, 0.3, 1));
+      row.style.transform = 'translateX(' + Math.min(0, dx) + 'px)'; row.style.opacity = String(clamp(1 + dx / 260, 0.3, 1));
     });
     const end = () => {
       if (x0 == null) return;
       x0 = null; row.classList.remove('swiping');
-      if (swiped && dx < -90) { onDelete(); return; }
+      if (swiped && dx < -Math.max(110, row.offsetWidth * 0.4)) { onDelete(); return; }
       row.style.transform = ''; row.style.opacity = '';
     };
     row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end); row.addEventListener('pointerleave', end);
     row.wasSwiped = () => { const v = swiped; swiped = false; return v; };
+  }
+  function openWarmupSheet(idx) { // розминковий підхід — окремою шторкою, щоб не зачепити його випадково біля кнопок ваги
+    const s = S.active, e = s.entries[idx], ex = exById(e.exerciseId), d = draftFor(idx), sec = isSec(e);
+    const kg0 = d.kg > 0 ? Math.max(ex.equipment === 'barbell' ? 20 : 0, roundStep(d.kg * 0.5, ex.increment || 2.5)) : 0;
+    openSheet('Розминковий підхід', (b) => {
+      const kgS = stepper({ value: kg0, step: ex.increment || 2.5, min: 0, max: 999, unit: unitLabel(ex), dec: true });
+      const amS = stepper({ value: sec ? 20 : 8, step: sec ? 5 : 1, min: 1, max: sec ? 3600 : 200, unit: sec ? 'секунд' : 'повторів', dec: false });
+      app(b, h('p', { class: 'small muted', style: 'margin-top:0' }, ex.name + '. Розминкові підходи не йдуть в обсяг і не запускають таймер.'),
+        h('div', { class: 'steppers' }, kgS, amS),
+        h('div', { class: 'actions col' }, h('button', { class: 'btn primary big', onclick: () => {
+          if (tooFast() || S.active !== s) return;
+          const set = { kg: kgS.read(), rir: null, kind: 'warmup', ts: Date.now() };
+          if (sec) set.sec = amS.read(); else set.reps = amS.read();
+          closeSheet(); pushSet(idx, set, { timer: false, advance: false });
+        } }, 'Записати розминковий')));
+    });
   }
 
   // ---------- нижня панель: ввід підходу й таймер ----------
@@ -1429,7 +1669,9 @@
     const inp = h('input', { type: 'text', inputmode: o.dec ? 'decimal' : 'numeric', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': o.unit, value: fmtNum(val) });
     const set = (v) => { val = clamp(round2(v), o.min, o.max); inp.value = fmtNum(val); if (o.onchange) o.onchange(val); };
     const read = () => { const n = parseNum(inp.value); if (isNaN(n)) inp.value = fmtNum(val); else set(o.dec ? n : Math.round(n)); return val; };
-    inp.addEventListener('focus', () => setTimeout(() => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { /* ignore */ } }, 0));
+    // при фокусі поле очищається (старе число лишається сірим), щоб нові цифри не дописувались до старих
+    inp.addEventListener('focus', () => { inp.placeholder = fmtNum(val); inp.value = ''; });
+    inp.addEventListener('blur', read);
     inp.addEventListener('change', read);
     inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') inp.blur(); });
     const el = h('div', { class: 'stp' },
@@ -1442,79 +1684,77 @@
   function renderDock() {
     const dock = $('dock');
     dock.textContent = '';
-    dock.appendChild(h('div', { id: 'timer-box' }));
+    app(dock, h('div', { id: 'notice-box' }), h('div', { id: 'awake-box' }), h('div', { id: 'timer-box' }));
     dockRead = null;
     const s = S.active, idx = S.activeIdx, e = s.entries[idx];
     if (!e) {
-      dock.append(h('p', { class: 'dock-title' }, h('span', { class: 'nm' }, 'Усі вправи виконано')),
+      app(dock, h('p', { class: 'dock-title' }, h('span', { class: 'nm' }, 'Усі вправи виконано')),
         h('button', { class: 'btn primary big', onclick: openFinish }, 'Завершити тренування'));
-      renderTimer();
-      return;
-    }
-    const ex = exById(e.exerciseId), d = draftFor(idx);
-    if (isCardio(e)) {
+    } else if (isCardio(e)) {
+      const ex = exById(e.exerciseId), d = draftFor(idx);
       const a = stepper({ value: d.min, step: 1, min: 0, max: 600, unit: 'хв', dec: true, onchange: (v) => { d.min = v; } });
       const b = stepper({ value: d.km, step: 0.1, min: 0, max: 100, unit: 'км', dec: true, onchange: (v) => { d.km = v; } });
-      const c = stepper({ value: d.inclinePct, step: 0.5, min: 0, max: 40, unit: 'нахил %', dec: true, onchange: (v) => { d.inclinePct = v; } });
+      const c = stepper({ value: d.inclinePct, step: 0.5, min: 0, max: 40, unit: 'нахил, %', dec: true, onchange: (v) => { d.inclinePct = v; } });
       dockRead = () => ({ min: a.read(), km: b.read(), inclinePct: c.read() });
-      dock.append(h('p', { class: 'dock-title' }, h('span', { class: 'nm' }, ex.name)),
-        h('div', { class: 'steppers three' }, a, b, c),
-        h('div', { class: 'actions' }, h('button', { class: 'btn primary big', onclick: logCardio }, e.cardio ? 'Оновити кардіо' : 'Записати кардіо')));
-      renderTimer();
-      return;
+      app(dock, h('p', { class: 'dock-title' }, h('span', { class: 'nm' }, ex.name)),
+        h('div', { class: 'steppers' }, a, b),
+        h('div', { class: 'steppers', style: 'margin-top:10px' }, c, h('button', { class: 'btn primary', style: 'min-height:64px', onclick: logCardio }, e.cardio ? 'Оновити' : 'Записати')));
+    } else {
+      const ex = exById(e.exerciseId), d = draftFor(idx);
+      const sec = isSec(e), cnt = countedSets(e).length;
+      const kgS = stepper({ value: d.kg, step: ex.increment || 2.5, min: 0, max: 999, unit: unitLabel(ex), dec: true, onchange: (v) => { d.kg = v; } });
+      const amS = stepper({ value: d.amt, step: sec ? 5 : 1, min: 1, max: sec ? 3600 : 200, unit: sec ? 'секунд' : 'повторів', dec: false, onchange: (v) => { d.amt = v; } });
+      dockRead = () => ({ kg: kgS.read(), amt: amS.read() });
+      const rec = rirTarget(s, e, cnt + 1);
+      app(dock,
+        h('p', { class: 'dock-title' }, h('span', { class: 'badge num' }, (cnt + 1) + '/' + e.target.sets), h('span', { class: 'nm' }, ex.name)),
+        h('div', { class: 'steppers' }, kgS, amS),
+        h('button', { class: 'rir-lab', onclick: openRirHelp }, 'RIR — скільки повторів лишилось у запасі', h('i', null, '?')),
+        h('div', { class: 'rir-row' },
+          [0, 1, 2, 3, 4].map((r) => h('button', { class: 'rir' + (r >= rec[0] && r <= Math.min(rec[1], 4) ? ' rec' : ''), 'aria-label': 'Записати підхід, RIR ' + (r === 4 ? '4 або більше' : r),
+            onclick: () => logSet(r) }, r === 4 ? '4+' : String(r))),
+          h('button', { class: 'okbtn', 'aria-label': 'Записати підхід без RIR', onclick: () => logSet(null) }, ico('check', 30))));
     }
-    const sec = isSec(e), cnt = countedSets(e).length, warmRole = e.role === 'warmup';
-    const kgS = stepper({ value: d.kg, step: ex.increment || 2.5, min: 0, max: 999, unit: unitLabel(ex), dec: true, onchange: (v) => { d.kg = v; } });
-    const amS = stepper({ value: d.amt, step: sec ? 5 : 1, min: 1, max: sec ? 3600 : 200, unit: sec ? 'секунд' : 'повторів', dec: false, onchange: (v) => { d.amt = v; } });
-    dockRead = () => ({ kg: kgS.read(), amt: amS.read(), warm: !!d.warm });
-    const over = cnt >= e.target.sets;
-    const title = h('p', { class: 'dock-title' },
-      h('span', { class: 'nm' }, ex.name, h('small', null, d.warm ? 'розминковий' : 'підхід ' + (cnt + 1) + (over ? ' (понад план)' : ' з ' + e.target.sets))),
-      warmRole ? null : h('button', { class: 'chip' + (d.warm ? ' on' : ''), 'aria-pressed': d.warm ? 'true' : 'false',
-        onclick: () => {
-          dockRead(); d.warm = !d.warm;
-          if (d.warm) { d.work = { kg: d.kg, amt: d.amt }; if (d.kg > 0 && !sec) { d.kg = Math.max(ex.equipment === 'barbell' ? 20 : 0, roundStep(d.kg * 0.5, ex.increment || 2.5)); d.amt = 8; } }
-          else if (d.work) { d.kg = d.work.kg; d.amt = d.work.amt; }
-          renderDock();
-        } }, 'Розминковий'));
-    const rec = e.target.rir;
-    const rirRow = h('div', { class: 'rir-row' },
-      h('button', { class: 'lab', 'aria-label': 'Що таке RIR', onclick: openRirHelp }, 'RIR', h('i', null, '?')),
-      [0, 1, 2, 3, 4].map((r) => h('button', { class: 'rir' + (r >= rec[0] && r <= Math.min(rec[1], 4) ? ' rec' : ''), 'aria-label': 'Записати підхід, RIR ' + (r === 4 ? '4 або більше' : r),
-        onclick: () => logSet(r) }, r === 4 ? '4+' : String(r))),
-      h('button', { class: 'okbtn', 'aria-label': 'Записати підхід без RIR', onclick: () => logSet(null) }, ico('check', 30)));
-    dock.append(title, h('div', { class: 'steppers' }, kgS, amS), rirRow,
-      finished().length ? null : h('p', { class: 'dock-note' }, 'Тап на цифру RIR — запис підходу. ✓ — запис без RIR.'));
-    renderTimer();
+    renderNotice(); renderAwakeNote(); renderTimer();
   }
   function renderTimer() {
     const box = $('timer-box');
     if (!box) return;
-    const t = Timer.t;
-    if (!t || !S.active) { if (box.firstChild) { box.textContent = ''; watchSizes.set(); } return; }
-    let el = box.firstChild;
+    const t = Timer.t && S.active ? Timer.t : null;
+    if (!t) { // таймера немає — на його місці кнопка ручного запуску, щоб панель не стрибала
+      const e = S.active && S.active.entries[S.activeIdx];
+      const rest = e && !isCardio(e) ? (e.target.restSec || 0) : 0;
+      const key = 'idle' + rest;
+      if (box.dataset.mode !== key) {
+        box.dataset.mode = key; box.textContent = '';
+        if (rest > 0) box.appendChild(h('button', { class: 'timer idle', onclick: () => Timer.start(rest, exById(e.exerciseId).name) }, 'Запустити відпочинок ' + fmtClock(rest)));
+        watchSizes.set();
+      }
+      return;
+    }
+    let el = box.dataset.mode === 'run' ? box.firstChild : null;
     if (!el) {
       el = h('div', { class: 'timer', role: 'timer' }, h('div', { class: 'bar' }),
         h('div', { class: 't' }, h('span', null), h('small', null)),
-        h('button', { class: 'btn num', 'aria-label': 'Мінус 30 секунд', onclick: () => Timer.adjust(-30) }, '−30'),
-        h('button', { class: 'btn num', 'aria-label': 'Плюс 30 секунд', onclick: () => Timer.adjust(30) }, '+30'),
-        h('button', { class: 'btn skip', onclick: () => Timer.stop() }, 'Пропустити'));
-      box.appendChild(el); watchSizes.set();
+        h('button', { class: 'btn num', 'aria-label': 'Мінус 30 секунд', onclick: () => Timer.adjust(-30) }, '−30 с'),
+        h('button', { class: 'btn num', 'aria-label': 'Плюс 30 секунд', onclick: () => Timer.adjust(30) }, '+30 с'),
+        h('button', { class: 'btn skip', onclick: () => Timer.skip() }, 'Досить'));
+      box.dataset.mode = 'run'; box.textContent = ''; box.appendChild(el); watchSizes.set();
     }
     const left = Timer.left(), over = left <= 0;
     el.classList.toggle('over', over);
     el.querySelector('.t span').textContent = over ? '+' + fmtClock(-left) : fmtClock(Math.ceil(left));
     el.querySelector('.t small').textContent = over ? 'час вийшов' : 'відпочинок';
-    el.querySelector('.skip').textContent = over ? 'Готово' : 'Пропустити';
+    el.querySelector('.skip').textContent = over ? 'Готово' : 'Досить';
     el.querySelector('.bar').style.width = over ? '0' : (100 * (1 - left / t.dur)).toFixed(1) + '%';
     if (Timer.justFired) { Timer.justFired = false; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); }
   }
   function openRirHelp() {
     openSheet('RIR — запас повторів', (b) => {
-      b.append(
+      app(b,
         h('p', null, 'RIR показує, скільки ще повторів ти міг би зробити з доброю технікою.'),
         h('p', { class: 'muted' }, 'RIR 2 — міг би ще 2 повтори. RIR 0 — більше жодного. 4+ — легко, ще чотири чи більше.'),
-        h('p', { class: 'muted' }, 'Підсвічені цифри — ціль для цієї вправи. Тап на цифру одразу записує підхід. Не впевнений — тисни ✓: це запис без RIR. Перші два тижні RIR необов’язковий.'),
+        h('p', { class: 'muted' }, 'Підсвічені цифри — ціль для цього підходу. Натисни цифру — підхід одразу записано. Не впевнений — тисни ✓: це запис без RIR. Перші два тижні RIR необов’язковий.'),
         h('div', { class: 'actions' }, h('button', { class: 'btn primary wide', onclick: closeSheet }, 'Зрозуміло')));
     });
   }
@@ -1529,6 +1769,8 @@
     const anything = s.entries.some((e) => e.sets.length || e.cardio);
     const pending = s.entries.filter((e) => !entryDone(e)).length;
     openSheet('Завершити тренування', (b) => {
+      // видалення — нагорі й дрібно: під великим пальцем унизу лишаються тільки безпечні кнопки
+      b.appendChild(h('div', { style: 'text-align:right;margin-top:-6px' }, h('button', { class: 'linkbtn', onclick: discardSession }, 'Видалити тренування')));
       b.appendChild(h('div', { class: 'kv' },
         h('span', { class: 'muted' }, 'Тривалість'), h('b', null, fmtDur(st.durSec)),
         h('span', { class: 'muted' }, 'Робочих підходів'), h('b', null, String(st.sets)),
@@ -1543,15 +1785,16 @@
         oninput: (ev) => { s.note = ev.target.value; noteDirty = true; clearTimeout(noteTimer); noteTimer = setTimeout(flushNote, 800); } }));
       b.appendChild(h('div', { class: 'actions col' },
         anything ? h('button', { class: 'btn primary big', id: 'btn-finish', onclick: () => finishSession() }, 'Завершити й зберегти') : null,
-        h('button', { class: 'btn wide', onclick: closeSheet }, 'Продовжити тренування'),
-        h('button', { class: 'btn wide danger', onclick: discardSession }, anything ? 'Видалити це тренування' : 'Скасувати тренування')));
+        h('button', { class: 'btn wide', onclick: closeSheet }, 'Продовжити тренування')));
     }, { onClose: flushNote });
   }
   function endWorkoutUi() {
-    S.active = null; S.inWorkout = false; S.drafts = {}; S.activeIdx = 0;
+    S.active = null; S.inWorkout = false; S.drafts = {}; S.activeIdx = 0; S.justDone = null; S.notice = null;
+    clearTimeout(noticeTimer);
     Timer.stop(); Awake.off();
     sheetOnClose = null; closeSheet();
     S.tab = 'train';
+    guardTaps();
     render();
   }
   function finishSession(at) {
@@ -1561,21 +1804,41 @@
     s.finishedAt = at || Date.now();
     s.note = String(s.note || '').trim().slice(0, 2000);
     const st = sessionStats(s);
-    put('sessions', s).catch(saveFailed);
+    const saving = persistSession(s);
     endWorkoutUi();
-    toast('Тренування збережено: ' + st.sets + ' ' + plural(st.sets, ['підхід', 'підходи', 'підходів']) + ', ' + fmtDur(st.durSec));
+    saving.then((ok) => {
+      if (ok) toast('Тренування збережено: ' + st.sets + ' ' + plural(st.sets, ['підхід', 'підходи', 'підходів']) + ', ' + fmtDur(st.durSec));
+      else openSheet('Тренування ще не в базі', (b) => app(b,
+        h('p', null, 'Запис у базу зараз не працює. Тренування лежить у тимчасовому сховищі й нікуди не дінеться.'),
+        h('p', { class: 'small muted' }, 'Закрий «Підхід» повністю (свайпом із перемикача програм) і відкрий знову — воно само перейде в історію. Якщо ні, скопіюй діагностику в налаштуваннях і надішли Claude.'),
+        h('div', { class: 'actions' }, h('button', { class: 'btn wide', onclick: closeSheet }, 'Зрозуміло'))));
+    });
+  }
+  // М'яке видалення: тренування лежить у кошику до старту наступного, повернути можна з головного екрана.
+  function trashSession(s) {
+    const j = lsGet(LS_JOURNAL, null); if (j && j.id === s.id) lsDel(LS_JOURNAL);
+    S.sessions = S.sessions.filter((x) => x !== s);
+    S.meta.trash = s;
+    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').delete(s.id); t.objectStore('meta').put(s, 'trash'); }).catch(saveFailed);
+  }
+  function restoreTrash() {
+    const s = S.meta.trash;
+    if (!s) return;
+    if (!s.finishedAt && S.active) { toast('Спершу заверши поточне тренування.'); return; }
+    delete S.meta.trash;
+    S.sessions.push(s); S.sessions.sort((a, b) => b.startedAt - a.startedAt);
+    tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').put(s); t.objectStore('meta').delete('trash'); }).catch(saveFailed);
+    if (!s.finishedAt) { S.active = s; S.activeIdx = firstIncomplete(); enterWorkout(); } else render();
+    toast('Тренування повернуто.');
   }
   function discardSession() {
     const s = S.active;
     if (!s) return;
-    S.sessions = S.sessions.filter((x) => x !== s);
-    del('sessions', s.id).catch(saveFailed);
+    const anything = s.entries.some((e) => e.sets.length || e.cardio);
+    if (anything) trashSession(s);
+    else { S.sessions = S.sessions.filter((x) => x !== s); del('sessions', s.id).catch(saveFailed); }
     endWorkoutUi();
-    toast('Тренування видалено', { undo: () => {
-      if (S.active) return;
-      S.sessions.unshift(s); S.sessions.sort((a, b) => b.startedAt - a.startedAt); S.active = s;
-      put('sessions', s).catch(saveFailed); S.activeIdx = firstIncomplete(); enterWorkout();
-    } });
+    toast(anything ? 'Тренування видалено. Повернути можна на головному екрані.' : 'Порожнє тренування скасовано.', { ms: 4000 });
   }
   function checkStale() { // після 3 годин без запису пропонуємо завершити
     const s = S.active;
@@ -1584,8 +1847,16 @@
     s.entries.forEach((e) => e.sets.forEach((x) => { if (x.ts > last) last = x.ts; }));
     if (Date.now() - last < 3 * HOUR) return;
     checkStale.shown = s.id;
+    const empty = !s.entries.some((e) => e.sets.length || e.cardio);
     openSheet('Тренування не завершене', (b) => {
-      b.append(h('p', null, 'Тренування від ' + fmtDayTime(s.startedAt) + ' досі відкрите. Останній запис — ' + fmtDayTime(last) + '.'),
+      if (empty) {
+        app(b, h('p', null, 'Тренування від ' + fmtDayTime(s.startedAt) + ' досі відкрите, але в ньому нічого не записано.'),
+          h('div', { class: 'actions col' },
+            h('button', { class: 'btn primary big', onclick: discardSession }, 'Скасувати його'),
+            h('button', { class: 'btn wide', onclick: closeSheet }, 'Продовжити тренування')));
+        return;
+      }
+      app(b, h('p', null, 'Тренування від ' + fmtDayTime(s.startedAt) + ' досі відкрите. Останній запис — ' + fmtDayTime(last) + '.'),
         h('div', { class: 'actions col' },
           h('button', { class: 'btn primary big', onclick: () => finishSession(last) }, 'Завершити як є'),
           h('button', { class: 'btn wide', onclick: closeSheet }, 'Продовжити тренування')));
@@ -1609,7 +1880,7 @@
           kindBox.appendChild(h('button', { class: 'chip' + (kind === v ? ' on' : ''), onclick: () => { kind = v; paint(); } }, label)));
       };
       paint();
-      b.append(h('div', { class: 'steppers' }, kgS, amS),
+      app(b, h('div', { class: 'steppers' }, kgS, amS),
         h('p', { class: 'sect', style: 'margin-left:0' }, 'RIR — запас повторів'), rirBox,
         e.role === 'warmup' ? null : h('p', { class: 'sect', style: 'margin-left:0' }, 'Тип підходу'), e.role === 'warmup' ? null : kindBox,
         h('div', { class: 'actions col' },
@@ -1617,7 +1888,7 @@
             x.kg = kgS.read(); if (sec) x.sec = amS.read(); else x.reps = amS.read();
             x.rir = rir; if (e.role !== 'warmup') x.kind = kind;
             if (s === S.active) delete S.drafts[ei];
-            put('sessions', s).catch(saveFailed); closeSheet(); after();
+            persistSession(s); closeSheet(); after();
           } }, 'Зберегти'),
           h('button', { class: 'btn wide danger', onclick: () => { closeSheet(); removeSet(s, ei, si, after); } }, 'Видалити підхід')));
     });
@@ -1627,7 +1898,7 @@
     openSheet(ex.name, (b) => {
       if (!isCardio(e) && !isSec(e)) {
         b.appendChild(h('p', { class: 'sect', style: 'margin-left:0' }, 'Крок ваги для кнопок + і −, кг'));
-        b.appendChild(h('div', { class: 'chips' }, STEP_CHOICES.map((v) => h('button', { class: 'chip num' + (ex.increment === v ? ' on' : ''),
+        b.appendChild(h('div', { class: 'chips' }, STEP_CHOICES.map((v) => h('button', { class: 'chip num' + (ex.increment === v ? ' on' : ''), style: 'min-width:48px',
           onclick: () => { if (!S.exercises.has(ex.id)) return; ex.increment = v; put('exercises', ex).catch(saveFailed); delete S.drafts[idx]; closeSheet(); render(); } }, fmtNum(v)))));
         b.appendChild(h('p', { class: 'small muted' }, 'Найменша добавка ваги, яка є в залі для цієї вправи. Від кроку залежить підказка «+ крок ваги».'));
       }
@@ -1635,10 +1906,11 @@
         h('button', { class: 'btn wide', onclick: () => {
           e.skipped = !e.skipped; saveActive(); closeSheet();
           if (e.skipped) S.activeIdx = nextIncomplete(idx);
-          render();
+          S.justDone = null; render();
+          if (e.skipped) dockNotice('Вправу пропущено', () => { if (S.active !== s) return; e.skipped = false; S.activeIdx = idx; saveActive(); render(); scrollToEntry(idx); });
         } }, e.skipped ? 'Повернути вправу' : 'Пропустити вправу сьогодні'),
         e.extra && !e.sets.length && !e.cardio ? h('button', { class: 'btn wide danger', onclick: () => {
-          s.entries.splice(idx, 1); S.drafts = {}; S.activeIdx = firstIncomplete(); saveActive(); closeSheet(); render();
+          s.entries.splice(idx, 1); S.drafts = {}; S.justDone = null; S.activeIdx = firstIncomplete(); saveActive(); closeSheet(); render();
         } }, 'Прибрати з тренування') : null));
     });
   }
@@ -1650,7 +1922,7 @@
         const sec = ex.measure === 'sec', cardio = ex.measure === 'cardio';
         s.entries.push({ slotId: 'X' + Date.now().toString(36), exerciseId: ex.id, role: cardio ? 'cardio' : 'main', extra: true, group: null,
           target: { sets: cardio ? 1 : 3, reps: cardio ? [1, 1] : sec ? [30, 60] : [8, 12], rir: [1, 3], restSec: cardio ? 0 : 90 }, sets: [], cardio: null, skipped: false });
-        S.activeIdx = s.entries.length - 1;
+        S.activeIdx = s.entries.length - 1; S.justDone = null;
         saveActive(); closeSheet(); render(); scrollToEntry(S.activeIdx);
       };
       const fill = (q) => {
@@ -1706,29 +1978,30 @@
         });
         if (e.sets.length) b.appendChild(list);
       });
-      if (s.note) b.append(h('p', { class: 'sect', style: 'margin-left:0' }, 'Нотатка'), h('p', { style: 'white-space:pre-wrap;margin-top:0' }, s.note));
+      if (s.note) app(b, h('p', { class: 'sect', style: 'margin-left:0' }, 'Нотатка'), h('p', { style: 'white-space:pre-wrap;margin-top:0' }, s.note));
       b.appendChild(h('div', { class: 'actions col' }, h('button', { class: 'btn wide danger', onclick: () => {
-        S.sessions = S.sessions.filter((x) => x !== s);
-        del('sessions', s.id).catch(saveFailed); closeSheet(); render();
-        toast('Тренування видалено', { undo: () => { S.sessions.push(s); S.sessions.sort((a, c) => c.startedAt - a.startedAt); put('sessions', s).catch(saveFailed); render(); } });
+        trashSession(s); closeSheet(); S.tab = 'train'; render();
+        toast('Тренування видалено. Повернути можна на головному екрані.', { ms: 4000 });
       } }, 'Видалити тренування')));
     }, { full: true, onClose: render });
   }
+  let historyLimit = 30;
   function renderProgress(sc) {
     const list = finished();
     sc.appendChild(h('section', { class: 'card' }, h('h2', null, 'Історія тренувань'),
-      list.length ? list.map(sessionRow) : h('p', { class: 'muted' }, 'Тут з’являться твої тренування. Перше — на вкладці «Тренування».')));
+      list.length ? list.slice(0, historyLimit).map(sessionRow) : h('p', { class: 'muted' }, 'Тут з’являться твої тренування. Перше — на вкладці «Тренування».'),
+      list.length > historyLimit ? h('div', { class: 'actions' }, h('button', { class: 'btn wide', onclick: () => { historyLimit += 30; render(); } }, 'Показати ще')) : null));
     sc.appendChild(h('section', { class: 'card' }, h('h2', null, 'Графіки — скоро'),
-      h('p', { class: 'small muted' }, 'Тренд сили по вправах, підходи на м’яз за тиждень, картка «Руки» і список застоїв з’являться на Етапі 3. Дані для них уже збираються.')));
+      h('p', { class: 'small muted' }, 'Тренд сили по вправах, підходи на м’яз за тиждень, картка «Руки» і список застоїв з’являться згодом. Дані для них уже збираються.')));
   }
   function renderBody(sc) {
     sc.appendChild(h('section', { class: 'card' }, h('h2', null, 'Тіло — скоро'),
-      h('p', { class: 'small muted' }, 'Вага з графіком середнього за 7 днів, обхвати раз на 2 тижні, фото й тижневий чек-ін з’являться на Етапі 3.')));
+      h('p', { class: 'small muted' }, 'Вага з графіком середнього за 7 днів, обхвати раз на 2 тижні, фото й тижневий чек-ін з’являться згодом.')));
   }
   function renderProgram(sc) {
     const p = activeProgram();
     sc.appendChild(h('section', { class: 'card' }, h('p', { class: 'eyebrow' }, 'Активна програма'), h('h2', null, p.name),
-      h('p', { class: 'small muted' }, 'Черга: ' + p.rotation.join(' → ') + ' → ' + p.rotation[0] + '… Ваги стартові, свої поставиш на тренуванні. Редактор програми й імпорт від Claude — на Етапі 2.')));
+      h('p', { class: 'small muted' }, 'Черга: ' + p.rotation.join(' → ') + ' → ' + p.rotation[0] + '… Ваги стартові, свої поставиш на тренуванні. Редактор програми й імпорт від Claude з’являться згодом.')));
     p.days.forEach((d) => {
       const card = h('section', { class: 'card' }, h('p', { class: 'eyebrow' }, 'День ' + d.id + ' · близько ' + d.estMin + ' хв'), h('h2', null, d.name));
       d.slots.forEach((sl) => {
@@ -1761,7 +2034,10 @@
   }
   function shareBackup() {
     const f = backupFile;
-    if (!f) { prepareBackup(); toast('Копія готується, натисни ще раз.'); return; }
+    if (!f) {
+      prepareBackup().then((x) => toast(x ? 'Копія готова, натисни ще раз.' : 'Не вдалося підготувати копію: база не відповідає. Закрий застосунок повністю й відкрий знову.', x ? null : { err: true, ms: 8000 }));
+      return;
+    }
     const done = () => { lsSet(LS_BACKUP, Date.now()); toast('Копію передано. Перевір у «Файлах», що ' + f.name + ' на місці.', { ms: 5000 }); softRender(); };
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
       navigator.share({ files: [f] }).then(done, (e) => { if (e && e.name !== 'AbortError') toast('Не вдалося передати файл: ' + (e.message || e.name), { err: true }); });
@@ -1786,7 +2062,7 @@
 
   // Перевірка файлу копії: беремо лише відомі поля з перевіреними типами, решту відкидаємо.
   const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
-  const ID_RE = /^[a-z0-9_]{2,40}$/, KEY_RE = /^[0-9a-zA-Z_-]{1,64}$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const ID_RE = /^(?!(?:constructor|prototype|__proto__|tostring|valueof|hasownproperty)$)[a-z0-9_]{2,40}$/, KEY_RE = /^[0-9a-zA-Z_-]{1,64}$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   function bad(msg) { throw new Error(msg); }
   const vStr = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const vNum = (v, min, max, what) => { if (typeof v !== 'number' || !isFinite(v) || v < min || v > max) bad(what + ': некоректне число'); return v; };
@@ -1902,7 +2178,7 @@
       }
     });
     Timer.stop(); Awake.off();
-    S.inWorkout = false; S.drafts = {}; S.activeIdx = 0; S.tab = 'train';
+    S.inWorkout = false; S.drafts = {}; S.activeIdx = 0; S.justDone = null; S.notice = null; S.tab = 'train';
     S.pre = { sleep: null, energy: null, pain: '', dayId: null };
     await loadAll(); await seed();
   }
@@ -1912,14 +2188,14 @@
     file.text().then((txt) => {
       let data;
       try { data = validateBackup(JSON.parse(txt)); }
-      catch (e) { openSheet('Не вдалося прочитати копію', (b) => b.append(h('p', null, e instanceof SyntaxError ? 'Файл пошкоджений або це не JSON.' : e.message), h('p', { class: 'small muted' }, 'Нічого не змінено.'), h('div', { class: 'actions' }, h('button', { class: 'btn wide', onclick: closeSheet }, 'Зрозуміло')))); return; }
+      catch (e) { openSheet('Не вдалося прочитати копію', (b) => app(b, h('p', null, e instanceof SyntaxError ? 'Файл пошкоджений або це не JSON.' : e.message), h('p', { class: 'small muted' }, 'Нічого не змінено.'), h('div', { class: 'actions' }, h('button', { class: 'btn wide', onclick: closeSheet }, 'Зрозуміло')))); return; }
       confirmRestore(data, 'Файл: ' + file.name);
     }).catch((e) => toast('Не вдалося відкрити файл: ' + (e.message || e.name), { err: true }));
   }
   function confirmRestore(data, source) {
     const fin = data.sessions.filter((s) => s.finishedAt);
     openSheet('Відновити з копії?', (b) => {
-      b.append(h('p', { class: 'small muted', style: 'margin-top:0' }, source),
+      app(b, h('p', { class: 'small muted', style: 'margin-top:0' }, source),
         h('div', { class: 'kv' },
           h('span', { class: 'muted' }, 'Створено'), h('b', null, data.createdAt ? fmtDayTime(Date.parse(data.createdAt) || Date.now()) : '—'),
           h('span', { class: 'muted' }, 'Тренувань'), h('b', null, String(fin.length)),
@@ -1946,7 +2222,7 @@
       const paintSnd = () => { snd.textContent = ''; [['transient', 'Поверх музики'], ['playback', 'Навіть у беззвучному'], ['off', 'Без звуку']].forEach(([v, label]) =>
         snd.appendChild(h('button', { class: 'chip' + (S.settings.sound === v ? ' on' : ''), onclick: () => { S.settings.sound = v; saveSettings(); paintSnd(); if (v !== 'off') Sound.test(); } }, label))); };
       paintSnd();
-      b.append(snd, h('p', { class: 'small muted' }, '«Поверх музики» мовчить, коли на телефоні ввімкнено беззвучний режим. «Навіть у беззвучному» чути завжди, але ставить музику на паузу. Сигнал звучить лише з увімкненим екраном, тому під час тренування екран не гасне.'),
+      app(b, snd, h('p', { class: 'small muted' }, '«Поверх музики» мовчить, коли на телефоні ввімкнено беззвучний режим. «Навіть у беззвучному» чути завжди, але ставить музику на паузу. Сигнал звучить лише з увімкненим екраном, тому під час тренування екран не гасне.'),
         h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => { if (S.settings.sound === 'off') toast('Звук вимкнено в налаштуванні вище.'); else Sound.test(); } }, 'Перевірити сигнал')));
 
       section('Вигляд');
@@ -1956,7 +2232,7 @@
 
       section('Резервна копія');
       const last = lsGet(LS_BACKUP, 0);
-      b.append(h('p', { class: 'small muted' }, (last ? 'Остання копія: ' + fmtDayTime(last) + '.' : 'Копії ще не було.') + ' У меню «Поширити» вибери «Зберегти у Файли» → iCloud Drive.'),
+      app(b, h('p', { class: 'small muted' }, (last ? 'Остання копія: ' + fmtDayTime(last) + '.' : 'Копії ще не було.') + ' У меню «Поширити» вибери «Зберегти у Файли» → iCloud Drive.'),
         h('div', { class: 'actions col' },
           h('button', { class: 'btn primary wide', id: 'btn-backup', onclick: shareBackup }, 'Зберегти копію у «Файли»'),
           h('label', { class: 'btn wide', for: 'restore-file' }, 'Відновити з копії'),
@@ -1983,20 +2259,20 @@
         add(store, [h('span', { class: 'muted' }, 'Відкрито'), h('b', null, standalone ? 'з іконки' : 'у Safari'),
           h('span', { class: 'muted' }, 'Захист від очищення'), h('b', null, persisted === true ? 'увімкнено' : persisted === false ? 'немає' : 'невідомо'),
           h('span', { class: 'muted' }, 'Зайнято'), h('b', null, usage || '—'),
-          h('span', { class: 'muted' }, 'Екран не гасне'), h('b', null, { wakelock: 'Wake Lock', video: 'запасний спосіб (відео)', none: 'не вдалося', off: 'лише на тренуванні' }[Awake.mode])]);
+          h('span', { class: 'muted' }, 'Екран не гасне'), h('b', null, { wakelock: 'так (Wake Lock)', video: 'не гарантовано (лише відео)', none: 'ні — торкнись екрана', off: 'лише на тренуванні' }[Awake.mode])]);
       };
       paintStore();
       b.appendChild(h('p', { class: 'small muted' }, 'Якщо захисту немає, iOS може очистити дані при нестачі місця — тоді роби копію частіше.'));
 
       section('Застосунок');
-      b.append(h('p', { class: 'small muted num' }, 'Версія ' + APP_VERSION + (S.swCache ? ' · кеш ' + S.swCache : '') + ' · схема даних ' + SCHEMA_VERSION),
+      app(b, h('p', { class: 'small muted num' }, 'Версія ' + APP_VERSION + (S.swCache ? ' · кеш ' + S.swCache : '') + ' · схема даних ' + SCHEMA_VERSION),
         h('div', { class: 'actions col' },
           h('button', { class: 'btn wide', onclick: () => {
             if (S.pendingWorker && !S.active) { applyUpdate(); return; }
             if (S.pendingWorker) { toast('Нова версія вже чекає. Онови після тренування.'); return; }
             if (!swReg) { toast('Оновлення працюють лише в застосунку з іконки.'); return; }
             toast('Перевіряю…');
-            swReg.update().then(() => setTimeout(() => toast(S.pendingWorker ? 'Є нова версія — банер на головному екрані.' : 'У тебе остання версія.'), 2500), () => toast('Немає зв’язку з сервером.'));
+            swReg.update().then(() => setTimeout(() => toast(S.pendingWorker || swReg.waiting ? 'Є нова версія — банер на головному екрані.' : swReg.installing ? 'Нова версія завантажується — банер з’явиться за хвилину.' : 'У тебе остання версія.'), 2500), () => toast('Немає зв’язку з сервером.'));
           } }, 'Перевірити оновлення'),
           h('button', { class: 'btn wide', onclick: copyDiagnostics }, 'Скопіювати діагностику для Claude'),
           h('button', { class: 'btn wide danger', onclick: openReset }, 'Скинути всі дані')));
@@ -2020,7 +2296,7 @@
           lsDel(LS_BACKUP); closeSheet(); render(); showOnboarding(); toast('Дані скинуто. Автознімок лежить у налаштуваннях.', { ms: 5000 });
         } catch (e) { logError('reset', e); toast('Скидання не вдалося: ' + (e.message || e.name), { err: true }); }
       } }, 'Скинути назавжди');
-      b.append(h('p', null, 'Усі тренування, програми й налаштування черги буде видалено з цього телефона.'),
+      app(b, h('p', null, 'Усі тренування, програми й налаштування черги буде видалено з цього телефона.'),
         h('p', { class: 'small muted' }, 'Перед скиданням застосунок сам збереже автознімок. Надійніше — спершу зберегти копію у «Файли». Щоб підтвердити, введи слово СКИНУТИ.'),
         h('input', { class: 'field', type: 'text', placeholder: 'СКИНУТИ', autocomplete: 'off', autocapitalize: 'characters', enterkeyhint: 'done',
           oninput: (ev) => { go.disabled = ev.target.value.trim().toUpperCase() !== 'СКИНУТИ'; } }),
@@ -2036,20 +2312,21 @@
     const root = h('div', { id: 'onb' });
     const pages = [
       ['Черга, а не календар', 'Тренування йдуть по колу: ' + p.rotation.join(' → ') + '. Тренуйся в будь-які дні: пропуск нічого не зсуває, наступним буде день, який на черзі.'],
-      ['RIR — запас повторів', 'Після підходу тапни цифру: скільки ще повторів ти міг би зробити з доброю технікою. RIR 2 — ще два. Не впевнений — тисни ✓, це запис без RIR. Перші два тижні RIR необов’язковий.'],
+      ['RIR — запас повторів', 'Після підходу натисни цифру: скільки ще повторів ти міг би зробити з доброю технікою. RIR 2 — ще два. Не впевнений — тисни ✓, це запис без RIR. Перші два тижні RIR необов’язковий.'],
       ['Стартові ваги — орієнтир', 'Ваги в програмі приблизні й обережні. На першому тренуванні постав свої: застосунок їх запам’ятає й далі сам підказуватиме, коли додавати.']
     ];
     const paint = () => {
+      guardTaps(350);
       root.textContent = '';
       const panel = h('div', { class: 'panel glass' });
       const dots = h('div', { class: 'steps-dots' }); for (let i = 0; i < 4; i++) dots.appendChild(h('i', { class: i <= step ? 'on' : '' }));
       panel.appendChild(dots);
       if (step < 3) {
-        panel.append(h('h1', null, pages[step][0]), h('p', null, pages[step][1]),
+        app(panel, h('h1', null, pages[step][0]), h('p', null, pages[step][1]),
           h('div', { class: 'actions col' }, h('button', { class: 'btn primary big', id: 'onb-next', onclick: () => { step++; paint(); } }, 'Далі'),
             step > 0 ? h('button', { class: 'btn wide ghost', onclick: () => { step--; paint(); } }, 'Назад') : null));
       } else {
-        panel.append(h('h1', null, 'З якого дня почати?'),
+        app(panel, h('h1', null, 'З якого дня почати?'),
           h('div', { class: 'actions col' }, p.rotation.map((id) => h('button', { class: 'chip' + (id === startDay ? ' on' : ''), style: 'min-height:52px;justify-content:flex-start;width:100%',
             onclick: () => { startDay = id; paint(); } }, 'День ' + id + ' · ' + dayOf(p, id).name))),
           h('div', { class: 'actions col' }, h('button', { class: 'btn primary big', id: 'onb-done', onclick: async () => {
@@ -2065,10 +2342,13 @@
 
   // ---------- запуск ----------
   async function boot() {
+    // дуже великий системний шрифт ламає нижню панель — масштаб обмежуємо приблизно 120%
+    if ((parseFloat(getComputedStyle(document.documentElement).fontSize) || 17) > 20) document.documentElement.style.fontSize = '20px';
     fixTopInset(); watchSizes(); buildTabbar();
+    initSW(); // першим: якщо далі щось зламається, оновлення все одно зможе прийти
     try {
       if (!window.indexedDB) throw new Error('IndexedDB недоступна');
-      db = await openDb(); await loadAll(); await seed();
+      db = await openDb(); await flushJournal(); await loadAll(); await seed();
     } catch (e) {
       logError('boot', e);
       fatal(e && e.name === 'VersionError' ? 'Дані на телефоні створені новішою версією застосунку. Закрий «Підхід» і відкрий знову, щоб він оновився.'
@@ -2084,12 +2364,19 @@
       S.inWorkout = true; S.activeIdx = firstIncomplete();
       Awake.on(); Timer.resume();
     } else if (Timer.t) Timer.stop();
-    render();
+    try { render(); } catch (e) {
+      logError('render', e);
+      fatal('Не вдалося показати екран: ' + ((e && e.message) || 'невідома помилка') + '. Дані на телефоні не зачеплено.');
+      return;
+    }
+    booted = true;
     if (S.inWorkout) scrollToEntry(S.activeIdx);
-    initSW();
     if (!S.meta.onboarded) showOnboarding();
     checkStale();
-    setInterval(() => { if (S.inWorkout && document.visibilityState === 'visible') renderElapsed(); }, 5000);
+    setInterval(() => {
+      if (S.inWorkout && document.visibilityState === 'visible') renderElapsed();
+      if (Awake.want && Date.now() - Awake.lastTouch > 15 * 60000) Awake.off(); // забув завершити — екран більше не тримаємо; дотик увімкне знову
+    }, 5000);
   }
   boot();
 })();
