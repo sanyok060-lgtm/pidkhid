@@ -352,7 +352,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '0.4.3';
+  const APP_VERSION = '0.4.4';
   const DB_NAME = 'pidkhid';
   const SCHEMA_VERSION = 1; // версія схеми даних = версія IndexedDB
   const LS_SETTINGS = 'pidkhid-settings', LS_TIMER = 'pidkhid-timer', LS_BACKUP = 'pidkhid-last-backup', LS_ERR = 'pidkhid-errors', LS_JOURNAL = 'pidkhid-journal';
@@ -3562,6 +3562,7 @@
             swReg.update().then(() => setTimeout(() => toast(S.pendingWorker || swReg.waiting ? 'Є нова версія — банер на головному екрані.' : swReg.installing ? 'Нова версія завантажується — банер з’явиться за хвилину.' : 'У тебе остання версія.'), 2500), () => toast('Немає зв’язку з сервером.'));
           } }, 'Перевірити оновлення'),
           h('button', { class: 'btn wide', onclick: copyDiagnostics }, 'Скопіювати діагностику для Claude'),
+          h('button', { class: 'btn wide', id: 'btn-diag-screen', onclick: () => { location.href = './diag.html'; } }, 'Діагностика екрана'),
           h('button', { class: 'btn wide danger', onclick: openReset }, 'Скинути всі дані')));
     }, { full: true });
   }

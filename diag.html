@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Підхід">
+<meta name="theme-color" content="#0b0d10">
+<meta name="format-detection" content="telephone=no">
+<title>Підхід — діагностика екрана</title>
+<style>
+  /* Каркас той самий, що в застосунку: html 100 %, body fixed на весь екран.
+     Пурпурний — це «полотно» сторінки поза body: де він видно, там сторінка є, але нічого не намальовано. */
+  html { height: 100%; background: #ff00d4; font: -apple-system-body; -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; }
+  body { margin: 0; height: 100%; overflow: hidden; position: fixed; inset: 0; background: #0b0d10; color: #f4f6f8;
+    font-family: -apple-system, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  .probe { position: fixed; visibility: hidden; pointer-events: none; left: 0; top: 0; width: 1px;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .hprobe { position: fixed; visibility: hidden; pointer-events: none; left: 0; top: 0; width: 1px; }
+  #top { position: fixed; left: 0; right: 0; top: 0; height: env(safe-area-inset-top); z-index: 3; pointer-events: none;
+    background: repeating-linear-gradient(135deg, #ffd400 0 10px, #111 10px 20px); }
+  #top span { position: absolute; right: 54px; bottom: 2px; font: 700 11px/1 ui-monospace, Menlo, monospace; background: #111; color: #ffd400; padding: 2px 4px; }
+  /* Колонки: кожна закінчується там, куди її довела своя «формула». Пофарбовано лише нижні 230 px. */
+  .col { position: fixed; top: 0; width: 34px; z-index: 1; pointer-events: none;
+    background: linear-gradient(to bottom, transparent calc(100% - 230px), var(--c) calc(100% - 230px)); border-bottom: 3px solid #fff; }
+  .col b { position: absolute; left: 0; right: 0; bottom: 200px; text-align: center; font: 800 18px/1 -apple-system, sans-serif; color: #000; }
+  #cA { left: 4px;   --c: #ff3b30; bottom: 0; }
+  #cB { left: 42px;  --c: #ff9500; height: 100vh; }
+  #cC { left: 80px;  --c: #ffcc00; height: 100lvh; }
+  #cD { left: 118px; --c: #34c759; height: 100dvh; }
+  #cE { left: 156px; --c: #00c7ff; height: 852px; } /* висоту ставить скрипт: screen.height */
+  #cF { left: 194px; --c: #5e5ce6; bottom: calc(-1 * env(safe-area-inset-top)); }
+  #cG { left: 232px; --c: #ffffff; bottom: -160px; }
+  #ruler { position: fixed; right: 0; top: 0; width: 46px; height: 1100px; z-index: 2; pointer-events: none;
+    background: rgba(0,0,0,.55); border-left: 1px solid rgba(255,255,255,.4); }
+  #ruler i { position: absolute; right: 0; height: 1px; background: #fff; }
+  #ruler em { position: absolute; right: 14px; transform: translateY(-50%); font: 700 10px/1 ui-monospace, Menlo, monospace; font-style: normal; color: #fff; }
+  #below { position: fixed; left: 0; right: 46px; top: 100%; height: 160px; z-index: 4;
+    border-top: 2px dashed #fff; display: flex; align-items: flex-start; justify-content: center; padding-top: 6px;
+    font: 800 13px/1.2 -apple-system, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
+  #home { position: fixed; left: 0; right: 46px; bottom: env(safe-area-inset-bottom); height: 0; border-top: 2px dotted #ff3b30; z-index: 2; pointer-events: none; }
+  #panel { position: fixed; z-index: 5; left: 6px; right: 52px; top: calc(env(safe-area-inset-top) + 6px);
+    background: rgba(20,22,28,.94); border: 1px solid rgba(255,255,255,.25); border-radius: 14px; padding: 8px 10px; }
+  #panel h1 { margin: 0 0 4px; font-size: 15px; }
+  #out { margin: 0; font: 11.5px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+  #out .k { color: #c8f53c; font-weight: 700; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .btns button { min-height: 40px; padding: 0 10px; border-radius: 11px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12);
+    color: #fff; font: 650 13px/1 -apple-system, sans-serif; }
+  .btns button.acc { background: #c8f53c; color: #10130a; border-color: transparent; }
+</style>
+</head>
+<body>
+<div class="probe" id="probe"></div>
+<div class="hprobe" id="h-vh" style="height:100vh"></div>
+<div class="hprobe" id="h-lvh" style="height:100lvh"></div>
+<div class="hprobe" id="h-svh" style="height:100svh"></div>
+<div class="hprobe" id="h-dvh" style="height:100dvh"></div>
+<div class="hprobe" id="h-pct" style="height:100%"></div>
+<div id="top"><span id="top-l">safe-area-top</span></div>
+<div class="col" id="cA"><b>A</b></div>
+<div class="col" id="cB"><b>B</b></div>
+<div class="col" id="cC"><b>C</b></div>
+<div class="col" id="cD"><b>D</b></div>
+<div class="col" id="cE"><b>E</b></div>
+<div class="col" id="cF"><b>F</b></div>
+<div class="col" id="cG"><b>G</b></div>
+<div id="ruler"></div>
+<div id="home"></div>
+<div id="below">ТУТ ПОЧИНАЄТЬСЯ ЗОНА НИЖЧЕ ВІКНА — ТАПНИ В НЕЇ</div>
+<div id="panel">
+  <h1>Діагностика екрана · Підхід</h1>
+  <pre id="out">…</pre>
+  <div class="btns">
+    <button class="acc" id="b-swipe">Тест свайпу «назад»</button>
+    <button id="b-back">Назад у застосунок</button>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const st = { below: 0, lastY: null, lastX: null, pushed: 0, pops: 0, edgeStart: 0, edgeMaxDx: 0, edgeCancel: 0, edgeEnd: 0, edgeMoves: 0 };
+  // лінійка: позначка кожні 10 px, підпис кожні 50 px
+  const ruler = $('ruler');
+  for (let y = 0; y <= 1100; y += 10) {
+    const i = document.createElement('i'); i.style.top = y + 'px'; i.style.width = y % 50 === 0 ? '12px' : '6px'; ruler.appendChild(i);
+    if (y % 50 === 0 && y > 0) { const e = document.createElement('em'); e.style.top = y + 'px'; e.textContent = String(y); ruler.appendChild(e); }
+  }
+  $('cE').style.height = screen.height + 'px';
+
+  const px = (el, p) => Math.round(parseFloat(getComputedStyle(el)[p]) || 0);
+  const H = (id) => $(id).offsetHeight;
+  const bot = (id) => Math.round($(id).getBoundingClientRect().bottom);
+  function ios() { const m = navigator.userAgent.match(/OS (\d+)_(\d+)(?:_(\d+))?/); const v = navigator.userAgent.match(/Version\/([\d.]+)/); return (m ? m[1] + '.' + m[2] + (m[3] ? '.' + m[3] : '') : '?') + (v ? ' (Safari ' + v[1] + ')' : ''); }
+  function paint() {
+    const pr = $('probe'), vv = window.visualViewport;
+    const sa = { t: px(pr, 'paddingTop'), r: px(pr, 'paddingRight'), b: px(pr, 'paddingBottom'), l: px(pr, 'paddingLeft') };
+    $('top-l').textContent = 'safe-area-top = ' + sa.t;
+    const sa_ = window.matchMedia('(display-mode: standalone)').matches;
+    const L = [];
+    L.push('<span class="k">З іконки:</span> ' + (sa_ ? 'так' : 'НІ') + ' · navigator.standalone ' + navigator.standalone + ' · iOS ' + ios());
+    L.push('<span class="k">Екран:</span> ' + screen.width + '×' + screen.height + ' · avail ' + screen.availHeight + ' · dpr ' + devicePixelRatio);
+    L.push('<span class="k">Вікно:</span> inner ' + innerWidth + '×' + innerHeight + ' · outer ' + outerHeight + ' · client ' + document.documentElement.clientHeight);
+    L.push('<span class="k">Різниця екран − вікно:</span> ' + (screen.height - innerHeight));
+    L.push('<span class="k">visualViewport:</span> ' + (vv ? Math.round(vv.height) + ' · offsetTop ' + Math.round(vv.offsetTop) + ' · pageTop ' + Math.round(vv.pageTop) + ' · scale ' + vv.scale : 'немає'));
+    L.push('<span class="k">safe-area:</span> верх ' + sa.t + ' · низ ' + sa.b + ' · ліво ' + sa.l + ' · право ' + sa.r);
+    L.push('<span class="k">Висоти:</span> vh ' + H('h-vh') + ' · lvh ' + H('h-lvh') + ' · svh ' + H('h-svh') + ' · dvh ' + H('h-dvh') + ' · 100% ' + H('h-pct'));
+    L.push('<span class="k">Низ колонок (px):</span> A ' + bot('cA') + ' · B ' + bot('cB') + ' · C ' + bot('cC') + ' · D ' + bot('cD') + ' · E ' + bot('cE') + ' · F ' + bot('cF') + ' · G ' + bot('cG'));
+    L.push('A bottom:0 · B 100vh · C 100lvh · D 100dvh · E screen.height · F −safe-top · G −160 px');
+    L.push('<span class="k">Дотик нижче вікна:</span> ' + st.below + ' · останній дотик y=' + (st.lastY == null ? '—' : st.lastY) + ' (вікно до ' + innerHeight + ')');
+    L.push('<span class="k">Свайп «назад»:</span> ' + (st.pushed ? (st.pops ? 'СИСТЕМНИЙ Є (popstate ' + st.pops + ')' : 'запис додано, popstate ще не було') : 'тест не запускали'));
+    L.push('<span class="k">Дотики від лівого краю:</span> ' + st.edgeStart + ' · рухів ' + st.edgeMoves + ' · макс. зсув ' + st.edgeMaxDx + ' px · завершено ' + st.edgeEnd + ' · скасовано системою ' + st.edgeCancel);
+    L.push('Оновлено ' + new Date().toLocaleTimeString('uk-UA') + ' · diag v1');
+    $('out').innerHTML = L.join('\n'); // лише наші власні рядки з числами
+  }
+
+  // дотики: де саме сторінка їх отримує
+  let edge = null;
+  document.addEventListener('touchstart', (ev) => {
+    const t = ev.touches[0]; if (!t) return;
+    st.lastY = Math.round(t.clientY); st.lastX = Math.round(t.clientX);
+    if (t.clientY > innerHeight) st.below++;
+    if (t.clientX <= 30) { edge = { x: t.clientX, max: 0 }; st.edgeStart++; } else edge = null;
+    paint();
+  }, { passive: true, capture: true });
+  document.addEventListener('touchmove', (ev) => {
+    const t = ev.touches[0]; if (!t || !edge) return;
+    st.edgeMoves++; edge.max = Math.max(edge.max, Math.round(t.clientX - edge.x)); st.edgeMaxDx = Math.max(st.edgeMaxDx, edge.max);
+  }, { passive: true, capture: true });
+  document.addEventListener('touchend', () => { if (edge) { st.edgeEnd++; edge = null; paint(); } }, { passive: true, capture: true });
+  document.addEventListener('touchcancel', () => { if (edge) { st.edgeCancel++; edge = null; paint(); } }, { passive: true, capture: true });
+  $('below').addEventListener('click', () => { $('below').textContent = 'ЗОНА НИЖЧЕ ВІКНА ОТРИМАЛА ТАП ✓'; paint(); });
+
+  $('b-swipe').addEventListener('click', () => {
+    history.pushState({ diag: Date.now() }, '', '#swipe-' + (++st.pushed));
+    $('b-swipe').textContent = 'Тепер свайп від лівого краю →';
+    paint();
+  });
+  window.addEventListener('popstate', () => { st.pops++; $('b-swipe').textContent = 'Свайп «назад» спрацював ✓'; paint(); });
+  $('b-back').addEventListener('click', () => { location.replace('./'); });
+
+  window.addEventListener('resize', paint);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', paint);
+  setInterval(paint, 1000);
+  paint();
+})();
+</script>
+</body>
+</html>

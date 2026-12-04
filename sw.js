@@ -1,11 +1,12 @@
 /* Підхід — service worker.
    Кожен деплой: підняти VERSION. Тоді iOS побачить новий sw.js,
    завантажить нову копію файлів і покаже банер оновлення. */
-const VERSION = '0.4.3';
+const VERSION = '0.4.4';
 const CACHE = 'pidkhid-v' + VERSION;
 const ASSETS = [
   './',
   './index.html',
+  './diag.html',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',
@@ -58,10 +59,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    // Офлайн-перше: сторінка завжди відкривається з кешу.
+    // Офлайн-перше: сторінка завжди відкривається з кешу. diag.html — окрема сторінка діагностики екрана.
+    const page = url.pathname.endsWith('/diag.html') ? './diag.html' : './index.html';
     event.respondWith(
       caches.open(CACHE)
-        .then((cache) => cache.match('./index.html'))
+        .then((cache) => cache.match(page))
         .then((res) => res || fetch(req))
     );
     return;

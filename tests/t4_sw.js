@@ -12,7 +12,7 @@ const bump = (from, to) => { for (const f of ['sw.js', 'index.html']) { const p 
   await page.reload(); await page.waitForSelector('#btn-start');
   assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'controlled by SW');
   const caches1 = await page.evaluate(() => caches.keys()); console.log('caches', caches1);
-  assert.deepEqual(caches1, ['pidkhid-v0.4.3']);
+  assert.deepEqual(caches1, ['pidkhid-v0.4.4']);
   // офлайн: застосунок відкривається і тренування пишеться
   await ctx.setOffline(true);
   await page.reload(); await page.waitForSelector('#btn-start');
@@ -22,7 +22,7 @@ const bump = (from, to) => { for (const f of ['sw.js', 'index.html']) { const p 
   console.log('offline workout ok; bg image served from cache:', await page.evaluate(() => fetch('bg/test-bg.jpg').then((r) => r.ok)), 'video:', await page.evaluate(() => fetch('media/keepawake.mp4').then((r) => r.ok)));
   await ctx.setOffline(false);
   // нова версія виходить посеред тренування: банера немає
-  bump('0.4.3', '0.4.9');
+  bump('0.4.4', '0.4.9');
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
   await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => !!r.waiting), null, { timeout: 15000 });
   assert.equal(await page.locator('text=Доступна нова версія').count(), 0, 'no banner in workout view');
@@ -44,7 +44,7 @@ const bump = (from, to) => { for (const f of ['sw.js', 'index.html']) { const p 
   const after = await dump(page);
   assert.deepEqual(JSON.parse(JSON.stringify(after.sessions)), JSON.parse(JSON.stringify(before.sessions)), 'data kept across update');
   await page.click('.sheet-head .icon-btn');
-  bump('0.4.9', '0.4.3');
+  bump('0.4.9', '0.4.4');
   // незавершене тренування понад 3 години → пропозиція завершити
   const t = Date.now() - 5 * 3600000;
   await putSessions(page, [{ id: 'stale-0001-0000', date: '2026-12-03', startedAt: t, finishedAt: null, tzOffsetMin: 60, programVersionId: before.programs[0].versionId, programVersion: 1, dayId: 'B', dayName: 'Спина · біцепс',
@@ -57,4 +57,4 @@ const bump = (from, to) => { for (const f of ['sw.js', 'index.html']) { const p 
   assert.equal(st.finishedAt, t + 600000, 'finished at last set time');
   assert.equal(errors.length, 0, errors.join('\n'));
   await browser.close(); console.log('T4 OK');
-})().catch((e) => { console.error('FAIL', e); try { bump('0.4.9', '0.4.3'); } catch (x) {} process.exit(1); });
+})().catch((e) => { console.error('FAIL', e); try { bump('0.4.9', '0.4.4'); } catch (x) {} process.exit(1); });
