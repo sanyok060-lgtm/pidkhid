@@ -262,6 +262,7 @@
   .sheet.full { top: calc(env(safe-area-inset-top) + 10px); max-height: none; }
   body.no-top-inset .sheet.full { top: 10px; }
   .sheet.full { display: flex; flex-direction: column; }
+  .sheet { scroll-padding-bottom: 96px; }
   .sheet.full > .sheet-head, .sheet.full > .sheet-foot { flex: none; }
   .sheet.full > .sheet-main { flex: 1 0 auto; }
   .sheet-head { position: sticky; top: -8px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: -8px -16px 8px;
@@ -270,11 +271,15 @@
     padding: 10px 16px calc(env(safe-area-inset-bottom) + 12px); background: rgb(18, 21, 27); border-top: 1px solid var(--line); }
   .sheet-foot .btn { flex: 1; min-height: 52px; }
   body.kb-open .sheet-foot { bottom: -14px; margin-bottom: -14px; padding-bottom: 10px; }
-  .editbar { position: sticky; bottom: calc(var(--bot-h, 90px) + 8px); z-index: 5; display: flex; align-items: center; gap: 10px; margin-top: 12px;
+  .editbar { position: fixed; left: 14px; right: 14px; bottom: calc(var(--bot-h, 90px) + 8px); z-index: 5; display: flex; align-items: center; gap: 10px;
     padding: 8px 8px 8px 16px; border-radius: 20px; border: 1px solid rgba(200,245,60,.45); background: rgb(24, 28, 35); box-shadow: 0 8px 24px rgba(0,0,0,.5); }
   .editbar span { flex: 1; min-width: 0; font-size: .92rem; font-weight: 600; }
   .editbar .btn { flex: none; }
   body.kb-open .editbar { display: none; }
+  .editbar-space { height: 76px; }
+  body.has-editbar #toast-root { bottom: calc(max(var(--bot-h, 90px), var(--kb)) + 84px); }
+  body.kb-open.has-editbar #toast-root { bottom: calc(max(var(--bot-h, 90px), var(--kb)) + 10px); }
+  .editrow.ss { box-shadow: inset 3px 0 0 var(--acc); padding-left: 10px; }
   .editrow.flash { animation: rowflash 1s ease-out; }
   @keyframes rowflash { from { background: rgba(200,245,60,.22); } to { background: transparent; } }
   .editrow .tx .pill { display: inline-block; margin-left: 6px; vertical-align: 2px; padding: 2px 8px; font-size: .7rem; }
@@ -347,7 +352,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '0.4.1';
+  const APP_VERSION = '0.4.2';
   const DB_NAME = 'pidkhid';
   const SCHEMA_VERSION = 1; // версія схеми даних = версія IndexedDB
   const LS_SETTINGS = 'pidkhid-settings', LS_TIMER = 'pidkhid-timer', LS_BACKUP = 'pidkhid-last-backup', LS_ERR = 'pidkhid-errors', LS_JOURNAL = 'pidkhid-journal';
@@ -402,7 +407,7 @@
   }
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pad2 = (n) => String(n).padStart(2, '0');
-  const cleanText = (v, max) => Array.from((typeof v === 'string' ? v.slice(0, max * 8) : '').replace(/[\u0000-\u001F\u007F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, max).join('');
+  const cleanText = (v, max) => Array.from((typeof v === 'string' ? v.slice(0, max * 8) : '').replace(/[\t\n\r]+/g, ' ').replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '').replace(/\s+/g, ' ').trim()).slice(0, max).join('');
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -696,6 +701,7 @@
     S.programs = programs.sort((a, b) => a.version - b.version || (a.createdAt || 0) - (b.createdAt || 0));
     const acts = S.programs.filter((p) => p.active);
     acts.slice(0, -1).forEach((p) => { p.active = false; put('programs', p).catch(() => {}); }); // після збою могло лишитись дві активні — чинна найновіша
+    if (acts.length > 1) setTimeout(() => toast('Було дві активні версії програми — лишилась найновіша (версія ' + acts[acts.length - 1].version + '). Перевір у «Програма → Версії».', { ms: 8000 }), 1500);
     S.sessions = sessions.sort((a, b) => b.startedAt - a.startedAt);
     S.active = S.sessions.find((s) => !s.finishedAt) || null;
   }
@@ -1077,6 +1083,8 @@
     const body = h('div', { class: 'sheet' + (opts.full ? ' full' : ''), role: 'dialog', 'aria-label': title });
     body.appendChild(h('div', { class: 'sheet-head' }, h('b', null, title),
       h('button', { class: 'icon-btn', 'aria-label': 'Закрити', onclick: closeSheet }, ico('close'))));
+    const tr = $('toast-root');
+    if (tr && tr.firstChild && !tr.querySelector('button')) tr.textContent = '';
     const main = h('div', { class: 'sheet-main' }); // вміст окремо, щоб нижня смуга трималась унизу й у короткій шторці
     body.appendChild(main);
     build(main);
@@ -1096,9 +1104,18 @@
       const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
       document.documentElement.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
       document.body.classList.toggle('kb-open', kb > 80);
+      if (kb > 80) requestAnimationFrame(keepFieldVisible);
     };
     vv.addEventListener('resize', upd); vv.addEventListener('scroll', upd);
   }
+  function keepFieldVisible() { // поле з фокусом у шторці має бути над смугою «Готово» і над клавіатурою
+    const el = document.activeElement, sheet = el && el.closest && el.closest('.sheet');
+    if (!sheet || !/^(INPUT|TEXTAREA)$/.test(el.tagName)) return;
+    const foot = sheet.querySelector('.sheet-foot'), r = el.getBoundingClientRect();
+    const vv = window.visualViewport, limit = Math.min(foot ? foot.getBoundingClientRect().top : Infinity, vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
+    if (r.bottom > limit) sheet.scrollTop += r.bottom - limit;
+  }
+  document.addEventListener('focusin', () => setTimeout(keepFieldVisible, 350));
   // ---------- звук таймера ----------
   // «Поверх музики» = transient, «Навіть у беззвучному» = playback (ставить музику на паузу). Перевірено на Етапі 0.
   const Sound = {
@@ -1351,6 +1368,7 @@
   function softRender() { if (!typing() && !$('sheet-root').firstChild) render(); }
   let lastKey = '';
   function render() {
+    document.body.classList.toggle('has-editbar', !!(draft && S.tab === 'program' && !S.inWorkout));
     const sc = $('scroller');
     if (S.inWorkout && !S.active) S.inWorkout = false;
     const key = S.inWorkout ? 'workout' : S.tab;
@@ -1424,6 +1442,9 @@
       sc.appendChild(card);
     }
     const p = activeProgram();
+    if (draft) sc.appendChild(h('section', { class: 'card note' },
+      h('p', { class: 'small', style: 'margin:0' }, 'Чернетку програми не збережено. ' + (S.active ? 'Тренування, що триває, йде за версією ' + programVersionOf(S.active) + '.' : 'Тренування піде за версією ' + p.version + '.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn small', id: 'btn-to-draft', onclick: () => { S.tab = 'program'; render(); } }, 'До чернетки'))));
     if (S.active) {
       const s = S.active, st = sessionStats(s);
       sc.appendChild(h('section', { class: 'card note' },
@@ -1463,9 +1484,6 @@
           h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: shareBackup }, 'Зберегти копію у «Файли»'))));
       }
     }
-    if (draft) sc.appendChild(h('section', { class: 'card note' },
-      h('p', { class: 'small', style: 'margin:0' }, 'Є незбережена чернетка програми. Тренування йдуть за версією ' + p.version + ', доки не збережеш її.'),
-      h('div', { class: 'actions' }, h('button', { class: 'btn small', id: 'btn-to-draft', onclick: () => { S.tab = 'program'; render(); } }, 'До чернетки'))));
     const recent = finished().slice(0, 3);
     if (recent.length) {
       const card = h('section', { class: 'card' }, h('h2', null, 'Останні тренування'));
@@ -1484,6 +1502,13 @@
 
   // ---------- старт, продовження, запис ----------
   function firstIncomplete() { return S.active.entries.findIndex((e) => !entryDone(e)); }
+  function resumeIdx() { // посеред кола суперсету продовжуємо коло, а не першу незавершену вправу дня
+    const es = S.active.entries;
+    let last = -1, ts = -1;
+    es.forEach((x, j) => x.sets.forEach((st) => { if (st.ts > ts) { ts = st.ts; last = j; } }));
+    if (last >= 0 && es[last].group) { const g = groupNext(last); if (g >= 0) return g; }
+    return firstIncomplete();
+  }
   function nextIncomplete(idx) {
     const es = S.active.entries;
     for (let j = idx + 1; j < es.length; j++) if (!entryDone(es[j])) return j;
@@ -1492,7 +1517,7 @@
   }
   function enterWorkout() {
     S.inWorkout = true;
-    if (S.activeIdx >= S.active.entries.length || (S.activeIdx >= 0 && entryDone(S.active.entries[S.activeIdx]))) S.activeIdx = firstIncomplete();
+    if (S.activeIdx >= S.active.entries.length || (S.activeIdx >= 0 && entryDone(S.active.entries[S.activeIdx]))) S.activeIdx = resumeIdx();
     Awake.on();
     guardTaps();
     render();
@@ -1583,8 +1608,9 @@
     const strengthLeft = s.entries.some((x) => !entryDone(x) && !isCardio(x));
     const rest = opts.timer && strengthLeft ? restAfter(e, idx, gNext) : 0; // після останнього силового підходу таймер не потрібен
     const before = Timer.t ? Object.assign({}, Timer.t) : null;
+    let stopped = false;
     if (rest > 0) Timer.start(rest, ex.name);
-    else if (opts.timer && !strengthLeft && Timer.t) Timer.stop(); // силові закінчились — старий відпочинок більше не потрібен
+    else if (opts.timer && Timer.t && (!strengthLeft || gNext > idx)) { Timer.stop(); stopped = true; } // силові закінчились або почалось нове коло суперсету — старий відпочинок більше не потрібен
     const sc = $('scroller'), card0 = $('ex-' + idx), top0 = card0 ? card0.getBoundingClientRect().top : null;
     render();
     const card1 = $('ex-' + idx);
@@ -1594,7 +1620,7 @@
       const k = e.sets.indexOf(set);
       if (k < 0 || S.active !== s) return;
       e.sets.splice(k, 1); delete S.drafts[idx]; S.activeIdx = idx; S.justDone = null;
-      if (rest > 0) { if (before) Timer.restore(before); else Timer.stop(); }
+      if (rest > 0 || stopped) { if (before) Timer.restore(before); else Timer.stop(); }
       saveActive(); render(); scrollToEntry(idx);
     });
     if (moved && S.activeIdx >= 0) scrollToEntry(S.activeIdx, 64); else revealLastSet(); // над новою вправою видно останній підхід попередньої
@@ -1714,7 +1740,7 @@
     body.appendChild(h('p', { class: 'ex-target' }, 'Ціль: ' + fmtTarget(e) + ' · RIR ' + rirText));
     if (e.group) {
       const mates = s.entries.filter((x) => x !== e && x.group === e.group && !x.skipped).map((x) => '«' + exById(x.exerciseId).name + '»');
-      if (mates.length) body.appendChild(h('p', { class: 'small muted', style: 'margin:4px 0 0' }, 'Суперсет із ' + mates.join(', ') + ': по підходу кожної без відпочинку, відпочинок — після кола.'));
+      if (mates.length) body.appendChild(h('p', { class: 'small muted', style: 'margin:4px 0 0' }, (mates.length > 1 ? 'Суперсет із вправами ' : 'Суперсет із вправою ') + mates.join(', ') + ': по одному підходу кожної без відпочинку, відпочинок — після кола.'));
     }
     if (withLadder && !cnt) { // розминка — одразу під ціллю, щоб її було видно над нижньою панеллю
       const rows = warmupLadder(e);
@@ -1849,7 +1875,8 @@
     const t = Timer.t && S.active ? Timer.t : null;
     if (!t) { // таймера немає — на його місці кнопка ручного запуску, щоб панель не стрибала
       const e = S.active && S.active.entries[S.activeIdx];
-      const rest = e && !isCardio(e) ? (e.target.restSec || 0) : 0;
+      const midRound = (x) => S.active.entries.some((y) => y !== x && y.group === x.group && !y.skipped && countedSets(y).length > countedSets(x).length); // інша вправа кола вже зробила цей підхід
+      const rest = e && !isCardio(e) ? (e.group ? (midRound(e) ? 0 : restAfter(e, S.activeIdx, -1)) : (e.target.restSec || 0)) : 0; // усередині кола суперсету відпочинку немає
       const key = 'idle' + rest;
       if (box.dataset.mode !== key) {
         box.dataset.mode = key; box.textContent = '';
@@ -1963,7 +1990,7 @@
     S.meta.trash = list;
     S.sessions.push(s); S.sessions.sort((a, b) => b.startedAt - a.startedAt);
     tx(['sessions', 'meta'], 'readwrite', (t) => { t.objectStore('sessions').put(s); t.objectStore('meta').put(list, 'trash'); }).catch(saveFailed);
-    if (!s.finishedAt) { S.active = s; S.activeIdx = firstIncomplete(); enterWorkout(); } else render();
+    if (!s.finishedAt) { S.active = s; S.activeIdx = resumeIdx(); enterWorkout(); } else render();
     toast('Тренування повернуто.');
   }
   function discardSession() {
@@ -2040,7 +2067,7 @@
       b.appendChild(h('div', { class: 'actions col' },
         h('button', { class: 'btn wide', onclick: () => {
           e.skipped = !e.skipped; saveActive(); closeSheet();
-          if (e.skipped) S.activeIdx = nextIncomplete(idx);
+          if (e.skipped) { const g = groupNext(idx); S.activeIdx = g >= 0 && g !== idx ? g : nextIncomplete(idx); }
           S.justDone = null; render();
           if (e.skipped) dockNotice('Вправу пропущено', () => { if (S.active !== s) return; e.skipped = false; S.activeIdx = idx; saveActive(); render(); scrollToEntry(idx); });
         } }, e.skipped ? 'Повернути вправу' : 'Пропустити вправу сьогодні'),
@@ -2257,18 +2284,19 @@
     S.pre.dayId = null;
     return tgt;
   }
+  const nextVersionNo = () => Math.max(0, S.meta.lastVersion || 0, ...S.programs.map((x) => x.version)) + 1;
   function createVersion(core, source, newExercises) {
     const prev = activeProgram();
-    const np = Object.assign(progCore(core), { versionId: uuid(), version: Math.max(0, ...S.programs.map((x) => x.version)) + 1, active: true, source, createdAt: Date.now(),
+    const np = Object.assign(progCore(core), { versionId: uuid(), version: nextVersionNo(), active: true, source, createdAt: Date.now(),
       basedOnVersion: prev ? prev.version : null, rationale: (core.rationale || []).slice(0, 40) });
     np.days.forEach((d) => { d.estMin = estDayMin(d); });
-    return switchActive(np, newExercises || []);
+    return switchActive(np, newExercises || []).then((made) => { setMeta('lastVersion', made.version).catch(() => {}); return made; });
   }
   function showErrors(title, errs, lead, copyText, backLabel) {
     openSheet(title, (b) => {
       app(b, h('p', { style: 'margin-top:0' }, lead || 'Нічого не змінено. Виправ і спробуй ще раз:'),
         copyText ? h('div', { class: 'actions col', style: 'margin:0 0 12px' }, h('button', { class: 'btn primary big', id: 'btn-copy-errors', onclick: () => copyText_(copyText, 'Скопійовано. Встав у чат із Claude.') }, 'Скопіювати помилки для Claude')) : null,
-        errs.slice(0, 15).map((e) => h('p', { class: 'small errline' }, '• ' + e)),
+        errs.slice(0, 15).map((e) => h('p', { class: 'small errline' }, '• ' + e.replace(/ \((?:[a-z_]+, )+[a-z_]+\)/g, ''))), // повні англійські переліки — лише в тексті для Claude
         errs.length > 15 ? h('p', { class: 'small muted' }, '…і ще ' + (errs.length - 15) + '.') : null);
     }, { full: errs.length > 4, foot: () => h('button', { class: 'btn' + (copyText ? '' : ' primary'), id: 'btn-errors-ok', onclick: closeSheet }, backLabel || 'Зрозуміло') });
   }
@@ -2386,9 +2414,10 @@
     if (sameProgram(activeProgram(), p)) { draft = null; lsDel(LS_DRAFT); render(); toast('Змін немає — версія лишилась та сама.'); return; }
     if (progBusy) return;
     progBusy = true;
+    const oldDraft = draft, prev = activeProgram();
     createVersion(p, 'manual').then((np) => {
       draft = null; lsDel(LS_DRAFT); render(); $('scroller').scrollTop = 0;
-      toast('Збережено як версію ' + np.version + '. ' + (S.active ? 'Тренування, що триває, закінчиться за попередньою.' : 'Попередня лишилась у «Версіях».'), { ms: 5000 });
+      toast('Збережено як версію ' + np.version + '. ' + (S.active ? 'Тренування, що триває, закінчиться за попередньою.' : 'Попередня лишилась у «Версіях».'), { ms: 7000, undoLabel: 'Повернути', undo: () => undoSave(np, prev, oldDraft) });
     }, saveFailed).then(() => { progBusy = false; });
   }
   function newSlotId(p, dayId) {
@@ -2428,20 +2457,20 @@
       if (at < 0 || sl.role === 'cardio') at = day.slots.length;
       day.slots.splice(at, 0, sl);
       saveDraft(); render(); openSlotEditor(di, at);
-    });
+    }, { inDay: day });
   }
   function renderProgramEdit(sc) {
     const p = draft.p, ch = draftChanges(), base = programById(draft.base);
     sc.appendChild(h('section', { class: 'card note' }, h('p', { class: 'eyebrow' }, 'Чернетка програми' + (base ? ' · на основі версії ' + base.version : '')),
       h('input', { class: 'field', type: 'text', maxlength: '80', value: p.name, 'aria-label': 'Назва програми', autocomplete: 'off', enterkeyhint: 'done', oninput: (ev) => { p.name = ev.target.value; saveDraft(); } }),
-      h('p', { class: 'small muted' }, 'Натисни вправу, щоб змінити підходи, повтори, RIR, відпочинок, заміни чи суперсет. Стрілки міняють порядок. Тренування йдуть за версією ' + (base ? base.version : '') + ', доки не збережеш чернетку.'),
+      h('p', { class: 'small muted' }, 'Натисни вправу, щоб змінити підходи, повтори, RIR, відпочинок, заміни чи суперсет. Стрілки міняють порядок. ' + (S.active ? 'Після збереження нова версія діятиме з наступного тренування; поточне закінчиться за версією ' + (base ? base.version : '') + '.' : 'Тренування йдуть за версією ' + (base ? base.version : '') + ', доки не збережеш чернетку.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', id: 'btn-save-program', onclick: saveEdit }, 'Зберегти нову версію')),
       h('button', { class: 'linkbtn plain', id: 'btn-cancel-edit', onclick: cancelEdit }, 'Відкинути чернетку')));
     p.days.forEach((d, di) => {
       const card = h('section', { class: 'card' }, h('p', { class: 'eyebrow' }, 'День ' + d.id + ' · близько ' + estDayMin(d) + ' хв'),
         h('input', { class: 'field', type: 'text', maxlength: '60', value: d.name, 'aria-label': 'Назва дня ' + d.id, autocomplete: 'off', enterkeyhint: 'done', oninput: (ev) => { d.name = ev.target.value; saveDraft(); } }));
-      d.slots.forEach((sl, si) => card.appendChild(h('div', { class: 'editrow', 'data-slot': sl.slotId },
+      d.slots.forEach((sl, si) => card.appendChild(h('div', { class: 'editrow' + (sl.group ? ' ss' : ''), 'data-slot': sl.slotId },
         h('button', { class: 'tx', onclick: () => openSlotEditor(di, si) },
           h('b', null, exById(sl.exerciseId).name, ch.marks.has(sl.slotId) ? h('span', { class: 'pill ' + (ch.marks.get(sl.slotId) === 'нова' ? 'ok' : 'acc') }, ch.marks.get(sl.slotId)) : null),
           h('small', null, slotLine(sl))),
@@ -2450,6 +2479,7 @@
       card.appendChild(h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => addSlot(di) }, ico('plus', 18), 'Додати вправу')));
       sc.appendChild(card);
     });
+    sc.appendChild(h('div', { class: 'editbar-space' }));
     sc.appendChild(h('div', { class: 'editbar' }, h('span', null, ch.n ? 'Чернетка · змін: ' + ch.n : 'Чернетка · змін ще немає'),
       h('button', { class: 'btn primary', id: 'btn-save-bar', onclick: saveEdit }, 'Зберегти')));
   }
@@ -2497,7 +2527,7 @@
               stepper({ value: c.inclinePct, step: 0.5, min: 0, max: 40, unit: 'нахил, %', dec: true, onchange: (v) => { c.inclinePct = v; saveDraft(); } }), h('span')));
         } else {
           const at = day.slots.indexOf(sl), prev = day.slots[at - 1], next = day.slots[at + 1];
-          const can = (x) => x && x.role !== 'cardio';
+          const can = (x) => x && x.role !== 'cardio' && x.role !== 'warmup' && sl.role !== 'warmup';
           const withPrev = !!(sl.group && prev && prev.group === sl.group), withNext = !!(sl.group && next && next.group === sl.group);
           const free = () => { const used = new Set(day.slots.map((x) => x.group).filter(Boolean)); for (let n = 1; n < 30; n++) if (!used.has('S' + n)) return 'S' + n; return 'S' + Date.now().toString(36).slice(-4); };
           const link = (a, c, on) => { // a стоїть одразу перед c
@@ -2516,7 +2546,7 @@
           app(box, sect('Підходи і відпочинок'),
             h('div', { class: 'steppers' },
               stepper({ value: sl.sets, step: 1, min: 1, max: 8, unit: 'підходів', dec: false, onchange: (v) => { sl.sets = v; saveDraft(); } }),
-              inner ? h('p', { class: 'small muted', style: 'margin:0;align-self:center' }, 'Без відпочинку: він після останньої вправи суперсету.')
+              inner ? h('p', { class: 'small muted', style: 'margin:0;align-self:center' }, 'Без відпочинку — відпочиваєш після останньої вправи суперсету.')
                 : stepper({ value: sl.restSec, step: 15, min: 15, max: 300, unit: 'секунд', dec: false, onchange: (v) => { sl.restSec = v; saveDraft(); } })),
             sect(sec ? 'Секунди: від і до' : 'Повтори: від і до'), pair(sl.reps, sec ? 5 : 1, sec ? 600 : 30, sec ? 5 : 1, 'від', 'до'),
             sect('RIR — запас повторів: від і до'), pair(sl.rir, 0, 5, 1, 'від', 'до'),
@@ -2557,15 +2587,21 @@
 
   // ---------- версії програми ----------
   const fmtWhen = (ts) => fmtDay(ts) + ', ' + pad2(new Date(ts).getHours()) + ':' + pad2(new Date(ts).getMinutes());
+  function diffCounts(diff) { // один підрахунок для «Версій» і «Було → стало»: прибране з дня, що з'явилось в іншому, — це одне перенесення
+    const c = { add: 0, del: 0, chg: 0, move: 0 };
+    diff.days.forEach((d) => d.items.forEach((it) => { if (it.kind === 'add') c.add++; else if (it.kind === 'del') c.del++; else if (it.kind === 'chg') c.chg++; else if (it.kind === 'move') c.move++; }));
+    c.del += diff.gone.reduce((a, d) => a + d.slots.length, 0);
+    return c;
+  }
   function versionNote(p) { // коротко: чим версія відрізняється від тієї, на основі якої зроблена
     const base = p.basedOnVersion != null && S.programs.find((x) => x.version === p.basedOnVersion);
     if (!base) return '';
-    const d = programDiff(base, p, (id) => exById(id).name), c = { add: 0, del: 0, chg: 0 };
-    d.days.forEach((x) => x.items.forEach((it) => { if (it.kind === 'add' || it.kind === 'move') c.add++; else if (it.kind === 'chg') c.chg++; else if (it.kind === 'del') c.del++; }));
+    const d = programDiff(base, p, (id) => exById(id).name), c = diffCounts(d);
     const parts = [];
-    if (c.chg) parts.push('змінено ' + c.chg);
     if (c.add) parts.push('додано ' + c.add);
     if (c.del) parts.push('прибрано ' + c.del);
+    if (c.chg) parts.push('змінено ' + c.chg);
+    if (c.move) parts.push('перенесено ' + c.move);
     return (parts.join(', ') || (d.changes ? 'інший порядок або назви' : 'без змін')) + ' проти версії ' + base.version;
   }
   const versionUsed = (p) => S.sessions.filter((s) => s.programVersionId === p.versionId).length + (S.meta.trash || []).filter((x) => x.s && x.s.programVersionId === p.versionId).length;
@@ -2574,8 +2610,10 @@
       b.appendChild(h('p', { class: 'small muted', style: 'margin-top:0' }, 'Можна повернутися до будь-якої: історія тренувань від цього не змінюється.'));
       S.programs.slice().sort((a, c) => c.version - a.version).forEach((p) => {
         const note = versionNote(p);
+        const base = p.basedOnVersion != null && S.programs.find((x) => x.version === p.basedOnVersion);
+        const title = p.source === 'manual' && base && base.name === p.name ? 'мої зміни до версії ' + base.version : p.name; // однакова назва в кількох версіях лише плутає
         b.appendChild(h('button', { class: 'li', onclick: () => openVersion(p.versionId) },
-          h('span', { class: 'tx' }, h('b', null, 'Версія ' + p.version + ' · ' + p.name),
+          h('span', { class: 'tx' }, h('b', null, 'Версія ' + p.version + ' · ' + title),
             h('small', null, fmtWhen(p.createdAt) + ' · ' + (SOURCE_UA[p.source] || p.source) + ' · тренувань: ' + S.sessions.filter((s) => s.finishedAt && s.programVersionId === p.versionId).length),
             note ? h('small', null, note) : null),
           p.active ? h('span', { class: 'pill acc' }, 'активна') : null));
@@ -2621,6 +2659,17 @@
     switchActive(p, []).then(() => {
       closeSheet(); render();
       toast('Активна версія ' + p.version + '.' + (S.active ? ' Тренування, що триває, закінчиться за попередньою.' : ''), { ms: 7000, undoLabel: 'Повернути', undo: () => { if (!draft && !progBusy && programById(prev.versionId)) switchActive(prev, []).then(render, saveFailed); } });
+    }, saveFailed).then(() => { progBusy = false; });
+  }
+  const programVersionOf = (s) => { const pv = programById(s.programVersionId); return pv ? pv.version : s.programVersion; };
+  function undoSave(np, prev, oldDraft) { // повертає попередню версію й чернетку; нова версія зникає, якщо за нею ще не тренувались
+    if (progBusy || draft || !programById(np.versionId) || !programById(prev.versionId) || versionUsed(np) || (S.active && S.active.programVersionId === np.versionId)) return;
+    progBusy = true;
+    switchActive(prev, []).then(() => del('programs', np.versionId)).then(() => {
+      S.programs = S.programs.filter((x) => x.versionId !== np.versionId);
+      if (S.meta.lastVersion === np.version) setMeta('lastVersion', np.version - 1).catch(() => {}); // номер скасованого за секунди збереження ще ніде не встиг з'явитись
+      draft = oldDraft; saveDraft(); S.tab = 'program'; render();
+      toast('Чернетку повернуто, активна знову версія ' + prev.version + '.');
     }, saveFailed).then(() => { progBusy = false; });
   }
   function deleteVersion(p) { // лише неактивна версія, за якою не було жодного тренування
@@ -2683,7 +2732,7 @@
         Array.from(S.exercises.values()).filter((x) => (showArchive ? x.archived || x.mergedInto : !x.archived && !x.mergedInto)
           && (!needle || x.name.toLowerCase().includes(needle) || (x.aliases || []).some((a) => a.toLowerCase().includes(needle))))
           .sort((a, c) => a.name.localeCompare(c.name, 'uk'))
-          .forEach((x) => list.appendChild(h('button', { class: 'li', onclick: () => { const el = document.querySelector('#sheet-root .sheet'); catalogY = el ? el.scrollTop : 0; openExercise(x.id, () => openCatalog(showArchive)); } },
+          .forEach((x) => list.appendChild(h('button', { class: 'li', onclick: () => { const el = document.querySelector('#sheet-root .sheet'); catalogY = el ? el.scrollTop : 0; sheetOnClose = null; openExercise(x.id, () => openCatalog(showArchive)); } },
             h('span', { class: 'tx' }, h('b', null, x.name), h('small', null, x.mergedInto ? 'об’єднано з «' + exById(x.id).name + '»' : exSub(x) + (x.measure === 'reps' ? ' · крок ' + fmtNum(x.increment) + ' кг' : ''))))));
         if (!list.firstChild) list.appendChild(h('p', { class: 'muted' }, showArchive ? 'В архіві порожньо.' : 'Нічого не знайдено.'));
       };
@@ -2761,7 +2810,13 @@
             ex.mergedInto = target.id; ex.archived = true;
             target.aliases = [ex.name].concat((target.aliases || []).filter((a) => a !== ex.name)).slice(0, 10);
             tx(['exercises'], 'readwrite', (t) => { t.objectStore('exercises').put(ex); t.objectStore('exercises').put(target); }).catch(saveFailed);
-            sheetOnClose = null; closeSheet(); render(); toast('Об’єднано з «' + target.name + '».');
+            sheetOnClose = null; closeSheet(); render();
+            toast('Об’єднано з «' + target.name + '».', { ms: 7000, undoLabel: 'Повернути', undo: () => {
+              if (ex.mergedInto !== target.id) return;
+              ex.mergedInto = null; ex.archived = false;
+              target.aliases = (target.aliases || []).filter((a) => a !== ex.name);
+              tx(['exercises'], 'readwrite', (t) => { t.objectStore('exercises').put(ex); t.objectStore('exercises').put(target); }).then(render, saveFailed);
+            } });
           } }, 'Об’єднати'),
           h('button', { class: 'btn wide', onclick: closeSheet }, 'Скасувати')));
     }, { onClose: back });
@@ -2789,28 +2844,36 @@
     }
     return -1;
   }
+  const NO_PROGRAM = 'У цьому тексті немає програми. Скопіюй у Claude всю відповідь разом із блоком коду програми й встав сюди.';
   function findJson(text) {
-    const blocks = [];
-    for (let pos = 0, n = 0; n < 60; n++) {
-      const open = text.indexOf('```', pos);
-      if (open < 0) break;
-      const lang = /^[A-Za-z]*/.exec(text.slice(open + 3, open + 15))[0], start = open + 3 + lang.length, close = text.indexOf('```', start);
+    const blocks = [], fenceRe = /(^|\n)[ \t]*```/g; // огорожа — лише ``` на початку рядка: згадка ```json у реченні не рахується
+    let m;
+    while (blocks.length < 60 && (m = fenceRe.exec(text))) {
+      const open = m.index + m[0].length - 3;
+      const lang = /^[A-Za-z]*/.exec(text.slice(open + 3, open + 15))[0], start = open + 3 + lang.length;
+      fenceRe.lastIndex = start;
+      const c = fenceRe.exec(text), close = c ? c.index + c[0].length - 3 : -1;
       blocks.push({ lang: lang.toLowerCase(), body: close >= 0 ? text.slice(start, close) : text.slice(start), truncated: close < 0 });
       if (close < 0) break;
-      pos = close + 3;
+      fenceRe.lastIndex = close + 3;
     }
+    const looksLikeProgram = (body) => /"schema"|“schema”/.test(body);
     const cand = blocks.filter((b) => b.lang.indexOf('json') === 0 || (!b.lang && /^[\s﻿]*\{/.test(b.body)));
     if (cand.length) {
-      let pick = null, programs = 0;
+      let pick = null, programs = 0, skipped = 0;
       for (let i = cand.length - 1; i >= 0; i--) {
         const o = parseLoose(cand[i].body);
-        if (o === undefined) { if (!pick) return Object.assign({ count: 1 }, cand[i]); continue; }
+        if (o === undefined) {
+          if (!looksLikeProgram(cand[i].body)) { if (!pick) skipped++; continue; } // приклад чи шматок коду після програми — не програма
+          if (!pick) return Object.assign({ count: 1 }, cand[i]); // програма є, але зіпсована — це помилка, попередню не беремо
+          continue;
+        }
         if (isObj(o) && 'schema' in o) { programs++; if (!pick) pick = cand[i]; }
       }
-      return Object.assign({ count: programs }, pick || cand[cand.length - 1]);
+      if (pick || cand.some((b) => looksLikeProgram(b.body))) return Object.assign({ count: programs, skippedBlocks: skipped }, pick || cand[cand.length - 1]);
     }
     const a = text.indexOf('{'), z = text.lastIndexOf('}');
-    if (a < 0) throw new Error('У цьому тексті немає програми. Скопіюй у Claude всю відповідь із програмою (з блоком, що починається з {) і встав сюди.');
+    if (a < 0) throw new Error(NO_PROGRAM);
     let last = null, count = 0;
     for (let at = a, n = 0; at >= 0 && n < 60; n++) { // сторонні {…} у звичайному тексті пропускаємо
       const end = balancedEnd(text, at);
@@ -2820,6 +2883,7 @@
       at = text.indexOf('{', end + 1);
     }
     if (last) return Object.assign({ count }, last);
+    if (!/"schema"|“schema”/.test(text)) throw new Error(NO_PROGRAM);
     return z > a ? { body: text.slice(a, z + 1), truncated: false, count: 1 } : { body: text.slice(a), truncated: true, count: 1 };
   }
   function jsonDepth(s) { // > 0 — дужки чи рядок не закрито, тобто текст обірвано
@@ -2833,7 +2897,21 @@
     }
     return str ? 1 : d;
   }
+  const MEASURE_UA = { reps: 'на повтори', sec: 'на час', cardio: 'кардіо' };
   const LOOKALIKE = { 'А': 'A', 'В': 'B', 'С': 'C', 'Е': 'E', 'Н': 'H', 'К': 'K', 'М': 'M', 'О': 'O', 'Р': 'P', 'Т': 'T', 'Х': 'X', 'а': 'a', 'с': 'c', 'е': 'e', 'о': 'o', 'р': 'p', 'х': 'x' };
+  function groupErrors(list) { // «День A, слот A1: X» ×12 → один рядок «X (у 12 місцях: …)», щоб Claude бачив причину, а не стіну тексту
+    const groups = new Map(), order = [];
+    list.forEach((m) => {
+      const k = /^(День [^:]{1,90}): (.+)$/.exec(m), key = k ? k[2] : m;
+      if (!groups.has(key)) { groups.set(key, []); order.push(key); }
+      groups.get(key).push(k ? k[1] : null);
+    });
+    return order.map((key) => {
+      const where = groups.get(key);
+      if (where.length < 3 || where.some((x) => x == null)) return where.map((x) => (x ? x + ': ' : '') + key);
+      return key.replace(/\.$/, '') + ' — у ' + where.length + ' місцях: ' + where.slice(0, 6).join('; ') + (where.length > 6 ? '; …' : '') + '.';
+    }).reduce((a, x) => a.concat(x), []);
+  }
   function readImport(text) {
     const out = { errors: [], warnings: [], skipped: [], program: null, newExercises: [] };
     const E = out.errors, W = out.warnings;
@@ -2844,6 +2922,7 @@
     if (text.length > 3 * IMPORT_MAX_BYTES) return fail('Текст завеликий для програми. Встав лише відповідь Claude з програмою.');
     let found;
     try { found = findJson(text); } catch (e) { return fail(e.message); }
+    if (found.lang !== undefined && !found.lang && !/"schema"|“schema”/.test(found.body)) return fail(NO_PROGRAM);
     out.userError = false;
     if (new Blob([found.body]).size > IMPORT_MAX_BYTES) return fail('JSON більший за 200 КБ — на програму це не схоже.'); // правило 3
     const obj = parseLoose(found.body);
@@ -2858,36 +2937,40 @@
 
     // нові вправи (правила 4 і 6); копіюємо лише відомі поля (правило 8)
     const news = new Map(), remap = new Map(), newNames = new Map(), explicitMeasure = new Set();
+    const nk = (n) => String(n).toLowerCase().replace(/[«»"„“”‟]/g, '"').replace(/[’'ʼ`‘]/g, '\'').replace(/\s+/g, ' ').trim(); // «Молотки» = "Молотки"
     const byName = new Map(); // назва чи колишня назва → вправа каталогу; чинні вправи мають перевагу над архівними й об'єднаними
     S.exercises.forEach((x) => [x.name].concat(x.aliases || []).forEach((n) => {
-      const k = String(n).trim().toLowerCase(), cur = byName.get(k);
+      const k = nk(n), cur = byName.get(k);
       if (k && (!cur || ((cur.archived || cur.mergedInto) && !x.archived && !x.mergedInto))) byName.set(k, x);
     }));
     if (obj.newExercises != null && !Array.isArray(obj.newExercises)) E.push('newExercises має бути списком.');
     const rawNew = Array.isArray(obj.newExercises) ? obj.newExercises : [];
-    if (rawNew.length > 40) E.push('У newExercises ' + rawNew.length + ' вправ — за один імпорт можна до 40.');
+    const rejected = new Set(); // id нових вправ, відхилених з помилкою: посилання на них окремо не повідомляємо
+    if (rawNew.length > 40) E.push('У newExercises ' + rawNew.length + ' ' + plural(rawNew.length, ['вправа', 'вправи', 'вправ']) + ' — за один імпорт можна до 40.');
     rawNew.slice(0, 40).forEach((o, i) => {
       const name = isObj(o) ? cleanText(o.name, 200) : '';
       const w = 'Нова вправа №' + (i + 1) + (name ? ' «' + name.slice(0, 60) + '»' : '');
       if (!isObj(o)) { E.push(w + ': має бути об’єктом.'); return; }
       if (typeof o.id !== 'string' || !ID_RE.test(o.id)) { E.push(w + ': id «' + show(o.id) + '» не підходить — лише малі латинські літери, цифри й «_», від 2 до 40 символів.'); return; }
-      if (!name) { E.push(w + ': немає назви (name).'); return; }
-      if (Array.from(name).length > 60) { E.push(w + ': назва довша за 60 символів.'); return; }
+      if (!name) { E.push(w + ': немає назви (name).'); rejected.add(o.id); return; }
+      if (Array.from(name).length > 60) { E.push(w + ': назва довша за 60 символів.'); rejected.add(o.id); return; }
       if (news.has(o.id) || remap.has(o.id)) { E.push(w + ': id «' + o.id + '» повторюється в newExercises.'); return; }
       const have = S.exercises.get(o.id);
       if (have) { // та сама вправа, що вже є в каталозі, — пропускаємо й нічого не перезаписуємо; інша під тим самим id — помилка
-        if ([have.name, exById(o.id).name].concat(have.aliases || []).some((n) => n.trim().toLowerCase() === name.toLowerCase())) out.skipped.push(have.name);
+        if ([have.name, exById(o.id).name].concat(have.aliases || []).some((n) => nk(n) === nk(name))) out.skipped.push(have.name);
         else E.push(w + ': id «' + o.id + '» уже є в каталозі — це «' + have.name + '». Якщо це та сама вправа, прибери її з newExercises і лиши цей id; якщо інша — дай їй інший id.');
         return;
       }
-      const twin = byName.get(name.toLowerCase());
-      if (twin) { // та сама назва під новим id: беремо наявну вправу, щоб не плодити дублів і не губити історію
-        const c = exById(twin.id);
+      const twin = byName.get(nk(name));
+      if (twin) { // та сама назва під новим id: беремо наявну вправу, щоб не плодити дублів і не губити історію — але лише того самого типу
+        const c = exById(twin.id), want = MEASURES.includes(o.measure) ? o.measure : (o.equipment === 'cardio' ? 'cardio' : 'reps');
+        const kind = (ms) => (ms === 'cardio' ? 'кардіо-вправа' : ms === 'sec' ? 'вправа на час' : 'силова вправа');
+        if (c.measure !== want) { E.push(w + ': назва збігається з наявною вправою «' + c.name + '» (id «' + c.id + '», ' + kind(c.measure) + '), а тут ' + kind(want) + '. Якщо це вона — візьми id «' + c.id + '» і прибери її з newExercises; якщо інша — дай іншу назву.'); rejected.add(o.id); return; }
         remap.set(o.id, c.id); out.skipped.push(c.name + ' (у JSON — «' + o.id + '», у каталозі це «' + c.id + '»)');
         return;
       }
-      if (newNames.has(name.toLowerCase())) { E.push(w + ': така сама назва в новій вправі «' + newNames.get(name.toLowerCase()) + '». Лиши одну.'); return; }
-      newNames.set(name.toLowerCase(), o.id);
+      if (newNames.has(nk(name))) { E.push(w + ': така сама назва в новій вправі «' + newNames.get(nk(name)) + '». Лиши одну.'); rejected.add(o.id); return; }
+      newNames.set(nk(name), o.id);
       if (o.equipment != null && !EQUIPMENT.includes(o.equipment)) E.push(w + ': equipment «' + show(o.equipment) + '» немає в переліку (' + EQUIPMENT.join(', ') + ').');
       if (o.loadType != null && !LOAD_TYPES.includes(o.loadType)) E.push(w + ': loadType «' + show(o.loadType) + '» немає в переліку (' + LOAD_TYPES.join(', ') + ').');
       if (o.measure != null && !MEASURES.includes(o.measure)) E.push(w + ': measure «' + show(o.measure) + '» немає в переліку (' + MEASURES.join(', ') + ').');
@@ -2899,7 +2982,7 @@
         else if (o.muscles[k] === 1 || o.muscles[k] === 0.5) muscles[k] = o.muscles[k];
         else if (o.muscles[k] !== 0) E.push(w + ': для м’яза «' + k + '» можна лише 1, 0.5 або 0.');
       });
-      const loadType = LOAD_TYPES.includes(o.loadType) ? o.loadType : 'total';
+      const loadType = LOAD_TYPES.includes(o.loadType) ? o.loadType : o.equipment === 'dumbbell' ? 'per_hand' : o.equipment === 'bodyweight' ? 'bodyweight_plus' : 'total';
       if (MEASURES.includes(o.measure) || o.equipment === 'cardio') explicitMeasure.add(o.id);
       news.set(o.id, { id: o.id, name, equipment: EQUIPMENT.includes(o.equipment) ? o.equipment : 'other', muscles, increment: vOptNum(o.increment, 0.25, 20) || 2.5, loadType,
         implements: loadType === 'per_hand' || o.implements === 2 ? 2 : 1, unilateral: o.unilateral === true, measure: MEASURES.includes(o.measure) ? o.measure : (o.equipment === 'cardio' ? 'cardio' : 'reps'), aliases: [], archived: false, mergedInto: null });
@@ -2914,14 +2997,14 @@
     const days = [], usedAs = new Map();
     const rawDays = Array.isArray(obj.days) ? obj.days : [];
     if (!rawDays.length) E.push('У програмі немає днів (days).');
-    if (rawDays.length > 7) E.push('У програмі ' + rawDays.length + ' днів — можна від 1 до 7.');
+    if (rawDays.length > 7) E.push('У програмі ' + rawDays.length + ' ' + plural(rawDays.length, ['день', 'дні', 'днів']) + ' — можна від 1 до 7.');
     rawDays.slice(0, 7).forEach((d, i) => {
       const did = isObj(d) ? lat(d.id) : null;
       if (typeof did !== 'string' || !/^[A-Za-z0-9]{1,3}$/.test(did)) { E.push('День №' + (i + 1) + ': id дня «' + show(isObj(d) ? d.id : d) + '» не підходить — потрібні 1–3 латинські літери або цифри (наприклад «A»).'); return; }
       const dn = 'День ' + did, slots = [];
       const rawSlots = Array.isArray(d.slots) ? d.slots : null;
       if (!rawSlots) E.push(dn + ': немає списку вправ (slots).');
-      else if (rawSlots.length > 20) E.push(dn + ': ' + rawSlots.length + ' вправ — можна до 20.');
+      else if (rawSlots.length > 20) E.push(dn + ': ' + rawSlots.length + ' ' + plural(rawSlots.length, ['вправа', 'вправи', 'вправ']) + ' — можна до 20.');
       (rawSlots || []).slice(0, 20).forEach((o, k) => {
         if (!isObj(o)) { E.push(dn + ', вправа №' + (k + 1) + ': має бути об’єктом.'); return; }
         if (typeof o.slotId !== 'string' || !/^[A-Za-z0-9_]{1,12}$/.test(o.slotId) || ['__proto__', 'constructor', 'prototype'].includes(o.slotId)) {
@@ -2955,6 +3038,7 @@
           else {
             sl.alternatives = o.alternatives.map(rid);
             if (remap.size) sl.alternatives = Array.from(new Set(sl.alternatives)).filter((a) => a !== exId);
+            if (hasEx(exId)) sl.alternatives.forEach((a) => { if (hasEx(a) && measureOf(a) !== measureOf(exId)) E.push(w + ': заміна «' + nameOf(a) + '» іншого типу (' + MEASURE_UA[measureOf(a)] + '), а має бути як основна вправа (' + MEASURE_UA[measureOf(exId)] + ').'); });
           }
         }
         if (o.group != null) {
@@ -2966,7 +3050,7 @@
           Object.assign(sl, { sets: 1, reps: [1, 1], rir: [0, 0], restSec: 0, progression: 'none', startKg: null });
           if (o.cardio != null) {
             const c = o.cardio, okNum = (v, hi) => typeof v === 'number' && isFinite(v) && v >= 0 && v <= hi;
-            if (!isObj(c) || !okNum(c.min, 240) || !okNum(c.km, 100) || !okNum(c.inclinePct, 40)) E.push(w + ': cardio має бути об’єктом {"min": хвилини, "km": кілометри, "inclinePct": нахил у %} з числами.');
+            if (!isObj(c) || !okNum(c.min, 120) || !okNum(c.km, 50) || !okNum(c.inclinePct, 40)) E.push(w + ': cardio має бути об’єктом {"min": 0–120 хв, "km": 0–50, "inclinePct": 0–40} з числами' + (isObj(c) ? ', а тут ' + show(c) : '') + '.');
             else sl.cardio = { min: c.min, km: c.km, inclinePct: c.inclinePct };
           }
         } else {
@@ -3018,15 +3102,18 @@
         if (last.restSec === 0) E.push('День ' + d.id + ', «' + nameOf(last.exerciseId) + '»: це остання вправа суперсету ' + g + ' — після неї потрібен звичайний відпочинок (restSec більше 0).');
       });
     });
-    checkProgram(program, hasEx, nameOf, measureOf).forEach((m) => E.push(m)); // правила 4, 5, 7
-    if (E.length) return out;
+    const daysBad = !days.length || E.some((m) => /^(День №|У програмі немає днів|У програмі \d+)/.test(m));
+    checkProgram(program, (id) => hasEx(id) || rejected.has(id), (id) => (rejected.has(id) ? id : nameOf(id)), (id) => (rejected.has(id) ? 'reps' : measureOf(id)))
+      .forEach((m) => { if (!(daysBad && /^У черзі є день/.test(m))) E.push(m); }); // правила 4, 5, 7
+    if (E.length) { out.errors = groupErrors(E); return out; }
 
     // правило 9 та інші попередження — вони не блокують, але їх треба побачити до «Застосувати»
     if (found.count > 1) W.push('У тексті кілька блоків із програмою (' + found.count + ') — узято останній.');
+    if (found.skippedBlocks) W.push('Після програми є ще ' + found.skippedBlocks + ' ' + plural(found.skippedBlocks, ['блок', 'блоки', 'блоків']) + ' коду без програми — їх пропущено.');
     if (latinized) W.push('В id днів були кириличні літери (А, В, С…) — замінено на латинські.');
     const bov = obj.basedOnVersion;
     if (bov == null) W.push('У програмі не вказано, на основі якої версії її складено. Зараз активна версія ' + act.version + '.');
-    else if (typeof bov !== 'number') W.push('basedOnVersion має бути числом — номером версії, а тут ' + show(bov) + '. Зараз активна версія ' + act.version + '.');
+    else if (typeof bov !== 'number') W.push('basedOnVersion має бути числом — номером версії, а тут ' + (typeof bov === 'string' ? '"' + show(bov) + '" (рядок)' : show(bov)) + '. Зараз активна версія ' + act.version + '.');
     else if (bov !== act.version) W.push('Claude складав програму на основі версії ' + show(bov) + ', а зараз активна версія ' + act.version + '. Перевір зміни уважніше.');
     if (restFixed) W.push('Усередині суперсетів відпочинок прибрано (' + restFixed + ' ' + plural(restFixed, ['вправа', 'вправи', 'вправ']) + '): він іде після останньої вправи суперсету.');
     const limit = ((S.meta.profile && S.meta.profile.sessionMin) || [60, 90])[1];
@@ -3114,7 +3201,7 @@
       res.errors = Array.from(new Set(res.errors));
       const n = res.errors.length;
       if (res.userError) showErrors('Програми не знайдено', res.errors, 'Нічого не змінено.', null, 'Назад до тексту');
-      else showErrors('Програму не прийнято', res.errors, 'Нічого не змінено. У відповіді Claude ' + n + ' ' + plural(n, ['помилка', 'помилки', 'помилок']) + '. Виправляти самому не треба: скопіюй і надішли це Claude — він виправить програму.',
+      else showErrors('Програму не прийнято', res.errors, 'Нічого не змінено. У відповіді Claude ' + n + ' ' + plural(n, ['помилка', 'помилки', 'помилок']) + '. Виправляти самому не треба: скопіюй і надішли їх Claude — він виправить програму.',
         'Імпорт програми в «Підхід» не пройшов перевірку. Виправ і надішли програму ще раз ОДНИМ блоком ```json за схемою pidkhid.program.v1:\n' + res.errors.slice(0, 40).map((e) => '- ' + e).join('\n')
           + (n > 40 ? '\n- …і ще ' + (n - 40) + ' схожих помилок: перевір так само решту слотів.' : '') + (res.detail ? '\n(розбір JSON: ' + res.detail + ')' : ''), 'Назад до тексту');
       sheetOnClose = () => openImport(); // повертаємось до тексту, щоб не вставляти заново
@@ -3124,13 +3211,13 @@
         oninput: (ev) => { importText = ev.target.value; } });
       app(b, h('p', { class: 'small muted', style: 'margin-top:0' }, 'Скопіюй у Claude всю відповідь із програмою і встав сюди. «Підхід» перевірить її й покаже зміни. Доки не натиснеш «Застосувати», нічого не зміниться.'),
         navigator.clipboard && navigator.clipboard.readText ? h('div', { class: 'actions', style: 'margin:0 0 10px' }, h('button', { class: 'btn', id: 'btn-import-paste', onclick: () => navigator.clipboard.readText().then((t) => { if (t) { ta.value = t; importText = t; } else toast('Буфер порожній.'); }, () => toast('Не вдалося прочитати буфер. Утримай палець у полі й обери «Вставити».', { ms: 4500 })) }, 'Вставити з буфера'),
-          h('button', { class: 'btn', onclick: () => { ta.value = ''; importText = ''; } }, 'Очистити')) : null,
+          null) : null,
         ta);
     }, { full: true, foot: () => h('button', { class: 'btn primary', id: 'btn-import-check', onclick: check }, 'Перевірити') });
   }
   function openImportPreview(res, text) {
     const old = activeProgram(), np = res.program, diff = programDiff(old, np, res.nameOf, res.exOf);
-    const nextVersion = Math.max(0, ...S.programs.map((x) => x.version)) + 1;
+    const nextVersion = nextVersionNo();
     const TAG = { add: ['додано', 'ok'], del: ['прибрано', 'bad'], chg: ['змінено', 'acc'], move: ['перенесено', 'warn'], out: ['перенесено в інший день', 'warn'] };
     const sect = (t) => h('p', { class: 'sect', style: 'margin-left:0' }, t);
     if (!diff.changes && !res.newExercises.length) {
@@ -3138,8 +3225,7 @@
         { foot: () => h('button', { class: 'btn primary', onclick: closeSheet }, 'Зрозуміло') });
       return;
     }
-    const cnt = { add: 0, del: 0, chg: 0, move: 0 };
-    diff.days.forEach((d) => d.items.forEach((it) => { if (it.kind in cnt) cnt[it.kind]++; }));
+    const cnt = diffCounts(diff);
     const sum = [];
     if (cnt.add) sum.push('додано ' + cnt.add);
     if (cnt.del) sum.push('прибрано ' + cnt.del);
@@ -3239,7 +3325,7 @@
     all.sort((a, b) => b.ts - a.ts);
     await tx(['snapshots'], 'readwrite', (t) => {
       t.objectStore('snapshots').put({ id: uuid(), ts: Date.now(), reason, appVersion: APP_VERSION, data });
-      const same = all.filter((x) => x.reason === reason).slice(1), drop = new Set(same.map((x) => x.id));
+      const same = reason === 'перед імпортом програми' ? all.filter((x) => x.reason === reason).slice(1) : [], drop = new Set(same.map((x) => x.id)); // імпорти не витісняють знімків перед відновленням і скиданням
       all.filter((x) => !drop.has(x.id)).slice(4).forEach((x) => drop.add(x.id));
       drop.forEach((id) => t.objectStore('snapshots').delete(id));
     }, 30000);
@@ -3556,7 +3642,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then((v) => { S.persisted = v; }).catch(() => {});
     $('boot').classList.add('hidden');
     if (S.active) { // застосунок закрився посеред тренування — продовжуємо з того ж місця
-      S.inWorkout = true; S.activeIdx = firstIncomplete();
+      S.inWorkout = true; S.activeIdx = resumeIdx();
       Awake.on(); Timer.resume();
     } else if (Timer.t) Timer.stop();
     try { render(); } catch (e) {
