@@ -1,7 +1,7 @@
 /* Підхід — service worker.
    Кожен деплой: підняти VERSION. Тоді iOS побачить новий sw.js,
    завантажить нову копію файлів і покаже банер оновлення. */
-const VERSION = '0.4.2';
+const VERSION = '0.4.3';
 const CACHE = 'pidkhid-v' + VERSION;
 const ASSETS = [
   './',

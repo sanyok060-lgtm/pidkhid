@@ -352,7 +352,7 @@
 <script>
 (() => {
   'use strict';
-  const APP_VERSION = '0.4.2';
+  const APP_VERSION = '0.4.3';
   const DB_NAME = 'pidkhid';
   const SCHEMA_VERSION = 1; // версія схеми даних = версія IndexedDB
   const LS_SETTINGS = 'pidkhid-settings', LS_TIMER = 'pidkhid-timer', LS_BACKUP = 'pidkhid-last-backup', LS_ERR = 'pidkhid-errors', LS_JOURNAL = 'pidkhid-journal';
@@ -3210,8 +3210,14 @@
       ta = h('textarea', { class: 'field mono', id: 'import-text', style: 'min-height:200px', placeholder: 'Встав сюди всю відповідь Claude з програмою', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', value: importText,
         oninput: (ev) => { importText = ev.target.value; } });
       app(b, h('p', { class: 'small muted', style: 'margin-top:0' }, 'Скопіюй у Claude всю відповідь із програмою і встав сюди. «Підхід» перевірить її й покаже зміни. Доки не натиснеш «Застосувати», нічого не зміниться.'),
-        navigator.clipboard && navigator.clipboard.readText ? h('div', { class: 'actions', style: 'margin:0 0 10px' }, h('button', { class: 'btn', id: 'btn-import-paste', onclick: () => navigator.clipboard.readText().then((t) => { if (t) { ta.value = t; importText = t; } else toast('Буфер порожній.'); }, () => toast('Не вдалося прочитати буфер. Утримай палець у полі й обери «Вставити».', { ms: 4500 })) }, 'Вставити з буфера'),
-          null) : null,
+        h('div', { class: 'actions', style: 'margin:0 0 10px' },
+          navigator.clipboard && navigator.clipboard.readText ? h('button', { class: 'btn', id: 'btn-import-paste', onclick: () => navigator.clipboard.readText().then((t) => { if (t) { ta.value = t; importText = t; } else toast('Буфер порожній.'); }, () => toast('Не вдалося прочитати буфер. Утримай палець у полі й обери «Вставити».', { ms: 4500 })) }, 'Вставити з буфера') : null,
+          h('button', { class: 'btn', id: 'btn-import-clear', onclick: () => { // попередній текст лишається в полі, тож прибрати його має бути одним тапом
+            const was = ta.value;
+            if (!was) return;
+            ta.value = ''; importText = '';
+            toast('Поле очищено', { ms: 7000, undoLabel: 'Повернути', undo: () => { if (ta.isConnected && !ta.value) { ta.value = was; importText = was; } else if (!importText) importText = was; } });
+          } }, 'Очистити')),
         ta);
     }, { full: true, foot: () => h('button', { class: 'btn primary', id: 'btn-import-check', onclick: check }, 'Перевірити') });
   }
