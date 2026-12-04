@@ -5,7 +5,7 @@ async function launch(opts = {}) {
   const ctx = await browser.newContext({
     viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1',
-    locale: 'uk-UA', timezoneId: 'Europe/Warsaw', serviceWorkers: opts.sw === false ? 'block' : 'allow',
+    locale: 'uk-UA', timezoneId: 'Europe/Berlin', serviceWorkers: opts.sw === false ? 'block' : 'allow',
     acceptDownloads: true
   });
   const page = await ctx.newPage();

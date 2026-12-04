@@ -93,7 +93,7 @@ const assert = require('assert');
   console.log('next:', title); assert.equal(title, 'День B');
   // історія
   await page.click('#tabbar button[data-tab="progress"]');
-  await page.click('.li >> nth=0'); await page.waitForSelector('.sheet');
+  await page.click('#history-card .li >> nth=0'); await page.waitForSelector('.sheet');
   await page.screenshot({ path: 'shots/11-session-detail.png' });
   const txt = await page.locator('.sheet').innerText();
   assert.ok(txt.includes('<script>alert(1)</script>'));
